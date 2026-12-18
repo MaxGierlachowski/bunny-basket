@@ -2,7 +2,7 @@
   "expo": {
     "name": "Bunny Basket",
     "slug": "bunny-basket",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "bunnybasket",
@@ -10,7 +10,13 @@
     "ios": {
       "bundleIdentifier": "app.bunnybasket",
       "supportsTablet": false,
-      "infoPlist": { "ITSAppUsesNonExemptEncryption": false }
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSCameraUsageDescription": "Bunny Basket nutzt die Kamera, um Barcodes zu scannen und Fotos von Essen zu schätzen.",
+        "NSPhotoLibraryUsageDescription": "Bunny Basket liest ein Foto aus deiner Galerie, wenn du ein Gericht schätzen lassen willst.",
+        "NSMicrophoneUsageDescription": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst."
+      },
+      "buildNumber": "1"
     },
     "android": {
       "package": "app.bunnybasket",
@@ -21,9 +27,23 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": true,
-      "allowBackup": false
+      "allowBackup": false,
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.health.WRITE_NUTRITION",
+        "android.permission.health.READ_ACTIVE_CALORIES_BURNED"
+      ],
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ]
     },
-    "web": { "output": "single", "favicon": "./assets/images/favicon.png" },
+    "web": {
+      "output": "single",
+      "favicon": "./assets/images/favicon.png"
+    },
     "plugins": [
       "expo-router",
       [
@@ -32,11 +52,54 @@
           "backgroundColor": "#F5F7F2",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 160,
-          "dark": { "backgroundColor": "#141816", "image": "./assets/images/splash-icon.png" }
+          "dark": {
+            "backgroundColor": "#141816",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Bunny Basket nutzt die Kamera, um Barcodes zu scannen und Fotos von Essen zu schätzen.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": true
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Bunny Basket liest ein Foto aus deiner Galerie, wenn du ein Gericht schätzen lassen willst.",
+          "cameraPermission": "Bunny Basket nutzt die Kamera für Fotos von Essen.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst.",
+          "enableBackgroundPlayback": false
+        }
+      ],
+      "expo-secure-store",
+      "expo-web-browser",
+      "react-native-health-connect",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 26
+          }
+        }
+      ],
+      "./plugins/withUploadSigning.js"
     ],
-    "experiments": { "typedRoutes": true, "reactCompiler": true, "tsconfigPaths": false },
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true,
+      "tsconfigPaths": false
+    },
     "backgroundColor": "#F5F7F2"
   }
 }

@@ -1,0 +1,19 @@
+import { router } from 'expo-router'
+import { Text } from 'react-native'
+import { Bunny } from './Bunny'
+import { Button, Sheet } from './ui'
+
+/** Shown instead of an AI feature while no key is stored on this phone. */
+export function NoKey({ what }: { what: string }) {
+  return (
+    <Sheet>
+      <Bunny pose="buddy" size={130} />
+      <Text className="text-center text-[22px] font-bold text-ink">{what} braucht einen KI-Schlüssel</Text>
+      <Text className="text-center text-[15px] text-ink-2">
+        Hinterlege deinen eigenen OpenAI-Schlüssel. Er bleibt auf diesem Handy und wird nur für deine Anfragen verwendet.
+      </Text>
+      <Button label="Schlüssel hinterlegen" onPress={() => router.replace('/settings/ai')} />
+      <Button label="Später" variant="plain" onPress={router.back} />
+    </Sheet>
+  )
+}
