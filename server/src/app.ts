@@ -1,17 +1,27 @@
 import { getConnInfo } from '@hono/node-server/conninfo'
+import { zValidator } from '@hono/zod-validator'
 import { Hono, type Context, type Next } from 'hono'
 import { bodyLimit } from 'hono/body-limit'
 import { cors } from 'hono/cors'
 import { HTTPException } from 'hono/http-exception'
 import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
-import { CLIENT_IP_HEADER, createAuth, migrateAuth, trustedOrigins, type AuthOptions } from './auth.ts'
+import { z } from 'zod'
+import { KINDS } from '../../shared/sync.ts'
+import { AiError, buddy, estimate, transcribe } from './ai.ts'
+import { createVerifier, type AuthConfig } from './auth.ts'
 import type { Db } from './db.ts'
+import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
+import { productByBarcode, searchProducts } from './products.ts'
+import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from './security.ts'
 
-export type AppOptions = AuthOptions & { trustProxy?: boolean; log?: boolean }
+export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[] }
 
 export type Env = { Variables: { userId: string } }
+
+/** Expo dev server and the web build. The native app sends no Origin. */
+const DEV_ORIGINS = ['http://localhost:8081', 'http://localhost:4173']
 
 function peerAddress(c: Context) {
   try {
@@ -21,80 +31,128 @@ function peerAddress(c: Context) {
   }
 }
 
-const tooLarge = (c: Context) => c.json({ error: 'Request too large' }, 413)
+const ai = z.object({ key: z.string().min(10).max(500), model: z.string().max(100).optional(), baseUrl: z.url().startsWith('https://').optional() })
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
-export async function createApp(db: Db, options: AppOptions = {}) {
-  const auth = createAuth(db, options)
-  await migrateAuth(auth)
-  const authContext = await auth.$context
-  const signInFailures = new Limiter(10, 15 * 60_000)
-  const apiCalls = new Limiter(120, 60_000)
+const schemas = {
+  name: z.object({ name: z.string().trim().max(60) }),
+  join: z.object({ code: z.string().trim().min(4).max(12) }),
+  sync: z.object({
+    cursor: z.number().int().min(0),
+    changes: z
+      .array(z.object({ kind: z.enum(KINDS), id: z.string().min(1).max(80), updatedAt: z.iso.datetime(), deleted: z.boolean().optional(), data: z.unknown() }))
+      .max(1000),
+  }),
+  importUrl: z.object({ url: z.url().startsWith('https://') }),
+  buddy: z.object({ ai, today: day, messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
+  estimate: z.object({ ai, text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
+  transcribe: z.object({ ai, audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
+}
+
+const json = <T extends z.ZodType>(schema: T) =>
+  zValidator('json', schema, (result, c) => {
+    if (!result.success) return c.json({ error: 'Invalid request', issues: result.error.issues.slice(0, 5) }, 400)
+  })
+
+export function createApp(db: Db, options: AppOptions) {
+  const verify = createVerifier(options.auth)
+  const apiCalls = new Limiter(240, 60_000)
+  const aiCalls = new Limiter(30, 60_000)
+  const anonymous = new Limiter(60, 60_000)
 
   const app = new Hono<Env>()
   if (options.log !== false) app.use(logger())
   app.use(secureHeaders())
-  app.use(
-    '/api/*',
-    cors({
-      origin: trustedOrigins(options.origins),
-      credentials: true,
-      allowHeaders: ['Content-Type', 'Authorization', 'expo-origin'],
-      allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'],
-      exposeHeaders: ['set-auth-token', 'X-Retry-After'],
-      maxAge: 600,
-    }),
-  )
+  app.use('/api/*', cors({ origin: [...DEV_ORIGINS, ...(options.origins ?? [])], allowHeaders: ['Content-Type', 'Authorization'], allowMethods: ['GET', 'POST', 'DELETE', 'OPTIONS'], maxAge: 600 }))
+  app.use('/api/*', bodyLimit({ maxSize: 12 * 1024 * 1024, onError: (c) => c.json({ error: 'Request too large' }, 413) }))
 
   app.get('/api/health', (c) => c.json({ ok: true, db: db.isOpen }))
 
-  app.use('/api/auth/*', bodyLimit({ maxSize: 16 * 1024, onError: tooLarge }))
-
-  // Per account brake on password guessing from many addresses (Better Auth limits per address only).
-  app.post('/api/auth/sign-in/email', async (c, next) => {
-    const body = await c.req.raw.clone().json().catch(() => null)
-    const email = typeof body?.email === 'string' ? body.email.trim().toLowerCase() : ''
-    const wait = signInFailures.retryAfter(email)
-    if (wait) return tooMany(c, wait)
-    await next()
-    if (c.res.status === 401) signInFailures.hit(email)
-    else if (c.res.ok) signInFailures.reset(email)
-  })
-
-  app.on(['GET', 'POST'], '/api/auth/*', (c) => {
-    const headers = new Headers(c.req.raw.headers)
-    headers.set(CLIENT_IP_HEADER, clientIp(peerAddress(c), c.req.raw.headers, options.trustProxy ?? false))
-    return auth.handler(new Request(c.req.raw, { headers }))
-  })
-
   const requireUser = async (c: Context<Env>, next: Next) => {
-    if (c.req.method !== 'GET' && !c.req.header('authorization') && c.req.header('cookie')) {
-      const origin = c.req.header('origin') ?? c.req.header('expo-origin')
-      if (!origin || !authContext.isTrustedOrigin(origin)) throw new HTTPException(403, { message: 'Invalid origin' })
+    const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
+    if (!token) {
+      const ip = clientIp(peerAddress(c), c.req.raw.headers, options.trustProxy ?? false)
+      const wait = anonymous.retryAfter(ip)
+      anonymous.hit(ip)
+      if (wait) return tooMany(c, wait)
     }
-    const session = await auth.api.getSession({ headers: c.req.raw.headers })
-    if (!session) throw new HTTPException(401, { message: 'Unauthorized' })
-    const wait = apiCalls.retryAfter(session.user.id)
+    const userId = token ? await verify(token) : null
+    if (!userId) throw new HTTPException(401, { message: 'Unauthorized' })
+    const wait = apiCalls.retryAfter(userId)
     if (wait) return tooMany(c, wait)
-    apiCalls.hit(session.user.id)
-    c.set('userId', session.user.id)
+    apiCalls.hit(userId)
+    c.set('userId', userId)
     await next()
   }
 
-  app.get('/api/me', requireUser, (c) => {
-    const user = db.prepare('SELECT id, email, name FROM "user" WHERE id = ?').get(c.get('userId'))
-    return c.json(user)
-  })
+  const limitAi = async (c: Context<Env>, next: Next) => {
+    const wait = aiCalls.retryAfter(c.get('userId'))
+    if (wait) return tooMany(c, wait)
+    aiCalls.hit(c.get('userId'))
+    await next()
+  }
 
-  app.delete('/api/me', requireUser, async (c) => {
-    const userId = c.get('userId')
-    db.prepare('DELETE FROM household_members WHERE user_id = ?').run(userId)
-    await authContext.internalAdapter.deleteUser(userId)
+  const api = new Hono<Env>()
+  api.use(requireUser)
+
+  const me = (userId: string) => {
+    const householdId = ensureUser(db, userId)
+    return { userId, household: { id: householdId, members: members(db, householdId) } }
+  }
+
+  api.get('/me', (c) => c.json(me(c.get('userId'))))
+  api.post('/me', json(schemas.name), (c) => {
+    ensureUser(db, c.get('userId'))
+    setName(db, c.get('userId'), c.req.valid('json').name)
+    return c.json(me(c.get('userId')))
+  })
+  api.delete('/me', (c) => {
+    deleteUser(db, c.get('userId'))
     return c.json({ ok: true })
   })
+
+  api.post('/household/invite', (c) => c.json(createInvite(db, ensureUser(db, c.get('userId')))))
+  api.post('/household/join', json(schemas.join), (c) => {
+    const householdId = joinHousehold(db, c.get('userId'), c.req.valid('json').code)
+    if (!householdId) return c.json({ error: 'Code unbekannt oder abgelaufen', code: 'INVALID_CODE' }, 404)
+    return c.json(me(c.get('userId')))
+  })
+
+  api.post('/sync', json(schemas.sync), (c) => {
+    const { cursor, changes } = c.req.valid('json')
+    return c.json(sync(db, c.get('userId'), cursor, changes))
+  })
+
+  api.get('/products/barcode/:code{[0-9]{6,14}}', async (c) => {
+    const food = await productByBarcode(c.req.param('code'))
+    return food ? c.json(food) : c.json({ error: 'Produkt nicht gefunden' }, 404)
+  })
+  api.get('/products/search', async (c) => {
+    const q = c.req.query('q')?.trim() ?? ''
+    return c.json(q.length < 2 ? [] : await searchProducts(q.slice(0, 80)))
+  })
+
+  api.post('/recipes/import', json(schemas.importUrl), async (c) => {
+    const recipe = await importRecipe(c.req.valid('json').url).catch(() => null)
+    return recipe ? c.json(recipe) : c.json({ error: 'Auf dieser Seite wurde kein Rezept gefunden', code: 'NO_RECIPE' }, 422)
+  })
+
+  api.post('/ai/buddy', limitAi, json(schemas.buddy), async (c) => c.json(await buddy(db, c.get('userId'), c.req.valid('json'))))
+  api.post('/ai/estimate', limitAi, json(schemas.estimate), async (c) => {
+    const { ai, ...input } = c.req.valid('json')
+    return c.json(await estimate(ai, input))
+  })
+  api.post('/ai/transcribe', limitAi, json(schemas.transcribe), async (c) => {
+    const { ai, audio, mime } = c.req.valid('json')
+    return c.json({ text: await transcribe(ai, audio, mime) })
+  })
+
+  app.route('/api', api)
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404))
   app.onError((error, c) => {
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
+    if (error instanceof AiError) return c.json({ error: error.message, code: 'AI_ERROR' }, error.status === 401 ? 400 : 502)
     console.error(error)
     return c.json({ error: 'Internal server error' }, 500)
   })
