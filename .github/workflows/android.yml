@@ -1,0 +1,101 @@
+name: Android APK
+
+# Builds the Android APK (Expo, no Expo account needed) on every change to main.
+# Pushing a numeric tag (001, 002, ...) or starting the workflow with a release number also publishes
+# a GitHub release with the APK.
+# Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD sign it with the upload key,
+# the variable API_URL (default: the official server on Dokploy) is baked in as the server.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/**, shared/**, .github/workflows/android.yml]
+    tags: ['[0-9]*']
+  pull_request:
+    paths: [app/**, shared/**, .github/workflows/android.yml]
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Release number and tag, for example 002. Leave empty to only build the APK.
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
+  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test -- --ci
+      - run: npx expo prebuild --platform android --no-install
+
+      - name: Warn about test signing
+        # Without the upload key the APK is signed with the public debug key: fine for testing,
+        # but an APK signed with the upload key will not install over it later.
+        if: env.KEYSTORE == ''
+        run: echo "::warning::Signed with the debug key. Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD for real releases (see README)."
+
+      - name: Signing key
+        if: env.KEYSTORE != ''
+        run: |
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "BUNNY_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+          echo "BUNNY_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: app/android
+        env:
+          EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - name: Name the APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk "../BunnyBasket-${RELEASE:-main-${{ github.run_number }}}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-apk
+          path: BunnyBasket-*.apk
+  release:
+    if: inputs.release != '' || github.ref_type == 'tag'
+    needs: [phone]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE }}
+          target_commitish: ${{ github.sha }}
+          name: Bunny Basket ${{ env.RELEASE }}
+          files: BunnyBasket-*.apk
+          body: |
+            Android App zum direkten Installieren: `BunnyBasket-${{ env.RELEASE }}.apk` herunterladen, öffnen und die Installation aus dieser Quelle erlauben.

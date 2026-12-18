@@ -1,19 +1,143 @@
-import { Caption, Button, Row, Screen } from '@/components/ui'
-import { useApp } from '@/store'
+import { router } from 'expo-router'
+import { CircleCheck, Plus, ShoppingBasket, Snowflake } from 'lucide-react-native'
+import { useState } from 'react'
+import { Alert, Pressable, ScrollView, Text, View } from 'react-native'
+import { perPortion } from '@shared/nutrition.ts'
+import type { MealSlot, PlanEntry } from '@shared/types.ts'
+import { Emoji } from '@/components/Emoji'
+import { QuickBar } from '@/components/QuickBar'
+import { Chip, IconButton, Screen, Segmented } from '@/components/ui'
+import { recipeEmoji } from '@/data/art'
+import { addDays, dayKey, shortDay, slotNames, today } from '@/lib/days'
+import { kcal, number } from '@/lib/format'
+import { cn } from '@/lib/utils'
+import { useApp, useFoods, useRecipes, useRows } from '@/store'
+import { useThemeColors } from '@/theme/colors'
 
-const dayName = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('de-AT', { weekday: 'long', day: 'numeric', month: 'numeric' })
+/** Monday of the week that contains the day. */
+function monday(day: string) {
+  const [y, m, d] = day.split('-').map(Number)
+  const date = new Date(y, m - 1, d)
+  return dayKey(new Date(y, m - 1, d - ((date.getDay() + 6) % 7)))
+}
 
 export default function Plan() {
-  const plan = useApp((s) => s.plan)
-  const recipes = useApp((s) => s.recipes)
-  const toList = useApp((s) => s.planToList)
+  const [week, setWeek] = useState<'diese' | 'naechste'>('diese')
+  const start = addDays(monday(today()), week === 'diese' ? 0 : 7)
+  const days = Array.from({ length: 7 }, (_, i) => addDays(start, i))
+  const plan = useRows('plan').filter((p) => p.day >= days[0] && p.day <= days[6])
+  const recipes = useRecipes()
+  const soon = [...recipes.values()].filter((r) => r.favorite || !r.cookedAt).slice(0, 8)
+  const { date: from } = shortDay(days[0])
+  const { date: to } = shortDay(days[6])
+
   return (
-    <Screen title="Plan">
-      <Caption>Diese Woche</Caption>
-      {plan.map((entry) => (
-        <Row key={entry.id} title={recipes.get(entry.recipeId)?.name ?? 'Rezept'} sub={`${dayName(entry.day)} · ${entry.slot}`} value={`${entry.portions} Port.`} />
+    <Screen
+      subtitle={`${week === 'diese' ? 'Diese Woche' : 'Nächste Woche'} · ${from} bis ${to}`}
+      title="Plan"
+      trailing={<IconButton icon={ShoppingBasket} label="Woche auf die Liste" onPress={() => router.push({ pathname: '/plan/to-list', params: { from: days[0], to: days[6] } })} />}
+      footer={<QuickBar />}
+    >
+      <Segmented
+        options={[
+          { value: 'diese', label: 'Diese Woche' },
+          { value: 'naechste', label: 'Nächste Woche' },
+        ]}
+        value={week}
+        onChange={setWeek}
+      />
+      {soon.length ? (
+        <View className="flex-row items-center gap-2">
+          <Text className="text-[13px] font-semibold text-ink-2">Bald kochen</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
+            {soon.map((r) => (
+              <Chip key={r.id} label={r.name} onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: r.id } })} />
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      {days.map((day) => (
+        <DayCard key={day} day={day} entries={plan.filter((p) => p.day === day)} />
       ))}
-      <Button label="Woche auf die Liste" onPress={toList} />
     </Screen>
   )
+}
+
+const DEFAULT_SLOTS: MealSlot[] = ['mittag', 'abend']
+
+function DayCard({ day, entries }: { day: string; entries: PlanEntry[] }) {
+  const c = useThemeColors()
+  const foods = useFoods()
+  const recipes = useRecipes()
+  const isToday = day === today()
+  const past = day < today()
+  const { weekday, date } = shortDay(day)
+  const slots = (['fruehstueck', 'mittag', 'abend', 'snack'] as MealSlot[]).filter((s) => DEFAULT_SLOTS.includes(s) || entries.some((e) => e.slot === s))
+  const total = entries.reduce((sum, e) => {
+    const recipe = recipes.get(e.recipeId)
+    return recipe ? sum + perPortion(recipe.ingredients, recipe.servings, foods).kcal : sum
+  }, 0)
+
+  return (
+    <View className={cn('gap-2 rounded-card bg-surface p-3', isToday && 'border-2 border-primary', past && 'opacity-55')}>
+      <View className="flex-row items-center gap-2 px-1">
+        <Text className="text-[20px] font-bold text-ink">{weekday}</Text>
+        <Text className="flex-1 text-[13px] text-ink-2">{date}</Text>
+        {isToday ? (
+          <View className="flex-row items-center gap-1 rounded-chip bg-primary-soft px-2 py-0.5">
+            <CircleCheck size={13} color={c.primary} />
+            <Text className="text-[13px] font-semibold text-primary">Heute</Text>
+          </View>
+        ) : null}
+      </View>
+      {slots.map((slot) => {
+        const entry = entries.find((e) => e.slot === slot)
+        const recipe = entry && recipes.get(entry.recipeId)
+        if (!entry || !recipe)
+          return (
+            <Pressable
+              key={slot}
+              onPress={() => router.push({ pathname: '/plan/pick', params: { day, slot } })}
+              accessibilityRole="button"
+              className="h-14 flex-row items-center gap-3 rounded-tile border border-dashed border-line px-3 active:opacity-70"
+            >
+              <Text className="w-16 text-[13px] font-semibold uppercase text-ink-3">{slotNames[slot]}</Text>
+              <Plus size={18} color={c.primary} />
+              <Text className="text-[17px] text-primary">Rezept wählen</Text>
+            </Pressable>
+          )
+        return (
+          <Pressable
+            key={slot}
+            onPress={() => router.push(`/recipe/${recipe.id}`)}
+            onLongPress={() => entryMenu(entry, recipe.name)}
+            className={cn('min-h-14 flex-row items-center gap-3 rounded-tile px-3 py-2 active:opacity-80', recipe.category === 'prep' ? 'bg-prep-soft' : 'bg-surface-2')}
+          >
+            <Text className="w-16 text-[13px] font-semibold uppercase text-ink-2">{slotNames[slot]}</Text>
+            <Emoji name={recipeEmoji(recipe)} size={28} />
+            <View className="flex-1">
+              <Text className="text-[15px] font-semibold text-ink" numberOfLines={1}>
+                {recipe.name}
+              </Text>
+              <Text className="text-[13px] text-ink-2">
+                {number(entry.portions, 2)} Portionen · {kcal(perPortion(recipe.ingredients, recipe.servings, foods).kcal)}
+              </Text>
+            </View>
+            {recipe.freezable ? <Snowflake size={18} color={c.prep} /> : null}
+          </Pressable>
+        )
+      })}
+      {total > 0 ? <Text className="px-1 text-[13px] text-ink-2">Geplant: {kcal(total)} pro Person</Text> : null}
+    </View>
+  )
+}
+
+function entryMenu(entry: PlanEntry, name: string) {
+  const { put, remove } = useApp.getState()
+  Alert.alert(name, undefined, [
+    { text: 'Eine Portion mehr', onPress: () => put('plan', { ...entry, portions: entry.portions + 1 }) },
+    { text: 'Eine Portion weniger', onPress: () => put('plan', { ...entry, portions: Math.max(1, entry.portions - 1) }) },
+    { text: 'Aus dem Plan nehmen', style: 'destructive', onPress: () => remove('plan', entry.id) },
+    { text: 'Abbrechen', style: 'cancel' },
+  ])
 }
