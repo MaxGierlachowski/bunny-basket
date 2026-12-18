@@ -1,14 +1,17 @@
 import { NativeTabs } from 'expo-router/native-tabs'
+import { Platform } from 'react-native'
+import { useRows } from '@/store'
 import { useThemeColors } from '@/theme/colors'
 
 /** Four tabs as in the design: Heute, Plan, Rezepte, Liste (Liquid Glass on iOS, Material 3 on Android). */
 export default function TabsLayout() {
   const colors = useThemeColors()
+  const open = useRows('list').filter((i) => !i.done).length
   const content = { backgroundColor: colors.ground }
   return (
-    <NativeTabs tintColor={colors.primary} labelVisibilityMode="labeled">
+    <NativeTabs tintColor={colors.primary} labelVisibilityMode="labeled" backgroundColor={Platform.OS === 'android' ? colors.surface : undefined} indicatorColor={colors.primarySoft}>
       <NativeTabs.Trigger name="index" contentStyle={content}>
-        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="today" />
+        <NativeTabs.Trigger.Icon sf={{ default: 'sun.max', selected: 'sun.max.fill' }} md="sunny" />
         <NativeTabs.Trigger.Label>Heute</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="plan" contentStyle={content}>
@@ -20,8 +23,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Rezepte</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="liste" contentStyle={content}>
-        <NativeTabs.Trigger.Icon sf={{ default: 'cart', selected: 'cart.fill' }} md="shopping_cart" />
+        <NativeTabs.Trigger.Icon sf={{ default: 'basket', selected: 'basket.fill' }} md="shopping_basket" />
         <NativeTabs.Trigger.Label>Liste</NativeTabs.Trigger.Label>
+        {open > 0 ? <NativeTabs.Trigger.Badge>{String(open)}</NativeTabs.Trigger.Badge> : null}
       </NativeTabs.Trigger>
     </NativeTabs>
   )

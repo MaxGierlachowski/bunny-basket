@@ -1,0 +1,82 @@
+import { LogtoProvider, UserScope, useLogto, type IdTokenClaims } from '@logto/rn'
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useApp } from '@/store'
+import { setTokenSource } from './api'
+import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
+import { startAutoSync } from './sync'
+
+const config = {
+  endpoint: LOGTO_ENDPOINT,
+  appId: LOGTO_APP_ID,
+  resources: [API_RESOURCE],
+  scopes: [UserScope.Email, UserScope.Profile],
+}
+
+type Auth = {
+  ready: boolean
+  signedIn: boolean
+  claims: IdTokenClaims | null
+  /** Opens the Logto page: sign in, or straight to registration. */
+  signIn: (screen?: 'signIn' | 'register') => Promise<void>
+  signOut: () => Promise<void>
+}
+
+const AuthContext = createContext<Auth | null>(null)
+
+function Bridge({ children }: { children: ReactNode }) {
+  const { isInitialized, isAuthenticated, getAccessToken, getIdTokenClaims, signIn, signOut } = useLogto()
+  const [claims, setClaims] = useState<IdTokenClaims | null>(null)
+
+  useEffect(() => {
+    setTokenSource(async () => (isAuthenticated ? getAccessToken(API_RESOURCE) : null))
+  }, [isAuthenticated, getAccessToken])
+
+  useEffect(() => {
+    if (!isAuthenticated) return
+    let stop: (() => void) | undefined
+    getIdTokenClaims()
+      .then((c) => {
+        setClaims(c)
+        useApp.getState().signedIn(c.sub)
+        stop = startAutoSync()
+      })
+      .catch(() => undefined)
+    return () => stop?.()
+  }, [isAuthenticated, getIdTokenClaims])
+
+  const value = useMemo<Auth>(
+    () => ({
+      ready: isInitialized,
+      signedIn: isAuthenticated,
+      claims: isAuthenticated ? claims : null,
+      signIn: (screen = 'signIn') => signIn({ redirectUri: REDIRECT_URI, firstScreen: screen }),
+      signOut: async () => {
+        await signOut(REDIRECT_URI).catch(() => undefined)
+        useApp.getState().reset()
+      },
+    }),
+    [isInitialized, isAuthenticated, claims, signIn, signOut],
+  )
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  return (
+    <LogtoProvider config={config}>
+      <Bridge>{children}</Bridge>
+    </LogtoProvider>
+  )
+}
+
+export function useAuth() {
+  const auth = useContext(AuthContext)
+  if (!auth) throw new Error('useAuth outside AuthProvider')
+  return auth
+}
+
+/** Display name: the profile name, else the one from Logto, else the start of the e-mail. */
+export function useDisplayName() {
+  const { claims } = useAuth()
+  const profileName = useApp((s) => s.profile.me?.name)
+  return profileName || claims?.name || claims?.email?.split('@')[0] || ''
+}
