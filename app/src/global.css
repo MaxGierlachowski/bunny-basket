@@ -1,0 +1,76 @@
+@import 'tailwindcss';
+@import 'uniwind';
+
+@source '../src';
+
+/*
+ * Bunny Basket design tokens, the same names and values as the Doop canvas (Designsystem page).
+ * The app follows the system appearance. src/theme/colors.ts holds the same values for native props; change both together.
+ */
+@layer theme {
+  :root {
+    @variant light {
+      --color-ground: #f5f7f2;
+      --color-surface: #ffffff;
+      --color-surface-2: #eef1eb;
+      --color-line: #e2e6df;
+      --color-ink: #1c2620;
+      --color-ink-2: #66706a;
+      --color-ink-3: #9aa39d;
+      --color-primary: #2f7a4b;
+      --color-on-primary: #ffffff;
+      --color-primary-soft: #e3f0e6;
+      --color-accent: #e8743b;
+      --color-accent-soft: #fce9de;
+      --color-prep: #2f6fa8;
+      --color-prep-soft: #e2edf7;
+      --color-estimate: #6e5bc7;
+      --color-estimate-soft: #ece8fa;
+      --color-carbs: #d9a93a;
+      --color-fat: #7fa68a;
+      --color-success: #34a853;
+      --color-danger: #d93b30;
+      --color-person-max: #3e7cb1;
+      --color-person-diana: #c2588f;
+      --color-wheat-soft: #f6eed8;
+    }
+
+    @variant dark {
+      --color-ground: #141816;
+      --color-surface: #1e2320;
+      --color-surface-2: #272d29;
+      --color-line: #323934;
+      --color-ink: #f1f3ee;
+      --color-ink-2: #9da7a0;
+      --color-ink-3: #6d766f;
+      --color-primary: #7bd39a;
+      --color-on-primary: #0f2418;
+      --color-primary-soft: #1d3324;
+      --color-accent: #f2915a;
+      --color-accent-soft: #3a2618;
+      --color-prep: #8db8e8;
+      --color-prep-soft: #1b2a3a;
+      --color-estimate: #b3a6f0;
+      --color-estimate-soft: #27223d;
+      --color-carbs: #e8c26a;
+      --color-fat: #9cc4a7;
+      --color-success: #5dd07a;
+      --color-danger: #ff6b60;
+      --color-person-max: #7fb2e0;
+      --color-person-diana: #e68bb9;
+      --color-wheat-soft: #332b1a;
+    }
+  }
+}
+
+@theme {
+  --font-rounded: 'Nunito_800ExtraBold';
+  --font-rounded-bold: 'Nunito_700Bold';
+
+  --radius-chip: 999px;
+  --radius-sm: 10px;
+  --radius-button: 14px;
+  --radius-tile: 16px;
+  --radius-card: 20px;
+  --radius-sheet: 28px;
+}
