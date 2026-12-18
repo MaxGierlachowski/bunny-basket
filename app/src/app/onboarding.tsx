@@ -1,0 +1,198 @@
+import { router } from 'expo-router'
+import { ChevronLeft } from 'lucide-react-native'
+import { createContext, useContext, useState, type ReactNode } from 'react'
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { STORES, type StoreId } from '@shared/aisles.ts'
+import type { Profile } from '@shared/types.ts'
+import { GoalEditor } from '@/components/GoalEditor'
+import { Bunny, type BunnyPose } from '@/components/Bunny'
+import { Button, Card, Chip, TextField } from '@/components/ui'
+import { api, errorText } from '@/lib/api'
+import { useAuth } from '@/lib/auth'
+import { number } from '@/lib/format'
+import { connectHealth, healthName } from '@/lib/health'
+import { syncNow } from '@/lib/sync'
+import { DEFAULT_PROFILE, useApp, useHousehold } from '@/store'
+import { saveAiKey, useSettings } from '@/store/settings'
+import { useThemeColors } from '@/theme/colors'
+
+const STEPS = ['willkommen', 'name', 'haushalt', 'ziel', 'supermarkt', 'ki', 'gesundheit', 'fertig'] as const
+type Step = (typeof STEPS)[number]
+
+function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', canSkip }: { step: Step; title: string; text?: string; pose?: BunnyPose; children?: ReactNode; next: () => void; nextLabel?: string; canSkip?: boolean }) {
+  const insets = useSafeAreaInsets()
+  const c = useThemeColors()
+  const index = STEPS.indexOf(step)
+  const setStep = useContext(StepContext)
+  const back = () => setStep(STEPS[Math.max(index - 1, 0)])
+  return (
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-ground">
+      <View className="flex-row items-center gap-3 px-4" style={{ paddingTop: insets.top + 8 }}>
+        {index > 0 ? (
+          <Pressable onPress={back} accessibilityLabel="Zurück" className="size-9 items-center justify-center rounded-full border border-line bg-surface">
+            <ChevronLeft size={18} color={c.ink} />
+          </Pressable>
+        ) : (
+          <View className="size-9" />
+        )}
+        <View className="flex-1 flex-row gap-1.5">
+          {STEPS.map((s, i) => (
+            <View key={s} className={`h-1 flex-1 rounded-full ${i <= index ? 'bg-primary' : 'bg-line'}`} />
+          ))}
+        </View>
+        {canSkip ? (
+          <Pressable onPress={next} hitSlop={8}>
+            <Text className="text-[17px] text-primary">Überspringen</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <ScrollView contentContainerClassName="gap-4 px-6 pt-8" keyboardShouldPersistTaps="handled">
+        {pose ? (
+          <View className="items-center pb-2">
+            <Bunny pose={pose} size={160} />
+          </View>
+        ) : null}
+        <Text accessibilityRole="header" className="text-[30px] font-bold text-ink">
+          {title}
+        </Text>
+        {text ? <Text className="text-[17px] leading-6 text-ink-2">{text}</Text> : null}
+        {children}
+      </ScrollView>
+      <View className="px-4 pt-2" style={{ paddingBottom: insets.bottom + 16 }}>
+        <Button label={nextLabel} onPress={next} />
+      </View>
+    </KeyboardAvoidingView>
+  )
+}
+
+const StepContext = createContext<(step: Step) => void>(() => undefined)
+
+export default function Onboarding() {
+  const { claims } = useAuth()
+  const [step, setStep] = useState<Step>('willkommen')
+  const go = (s: Step) => () => setStep(s)
+  const put = useApp((s) => s.put)
+  const existing = useApp((s) => s.profile.me)
+  const [draft, setProfile] = useState<Profile | null>(null)
+  // An existing account (second phone, reinstall) brings its profile along with the first sync.
+  const profile = draft ?? (existing && !existing.deleted ? existing : { ...DEFAULT_PROFILE, name: claims?.name ?? '' })
+
+  const finish = () => {
+    put('profile', profile)
+    if (profile.name) api('/api/me', { method: 'POST', body: { name: profile.name } }).catch(() => undefined)
+    useSettings.getState().set({ onboarded: true })
+    router.replace('/')
+  }
+
+  return <StepContext.Provider value={setStep}>{content()}</StepContext.Provider>
+
+  function content() {
+  switch (step) {
+    case 'willkommen':
+      return (
+        <Frame step={step} pose="buddy" title="Schön, dass ihr da seid!" text="Bunny Basket hilft euch beim Planen, Kochen, Einkaufen und Tracken. Ein paar kurze Fragen, dann geht's los." next={go('name')} nextLabel="Los geht's" />
+      )
+    case 'name':
+      return (
+        <Frame step={step} pose="happy" title="Wie heißt du?" text="So sieht dich dein Haushalt in der App." next={go('haushalt')}>
+          <TextField value={profile.name} onChangeText={(name) => setProfile({ ...profile, name })} placeholder="Dein Name" autoFocus autoComplete="name" maxLength={40} />
+        </Frame>
+      )
+    case 'haushalt':
+      return <HouseholdStep next={go('ziel')} />
+    case 'ziel':
+      return <GoalStep profile={profile} onChange={setProfile} next={go('supermarkt')} />
+    case 'supermarkt':
+      return <StoreStep next={go('ki')} />
+    case 'ki':
+      return <AiStep next={go('gesundheit')} />
+    case 'gesundheit':
+      return (
+        <Frame step={step} pose="happy" title={`${healthName} verbinden`} text={`Bunny Basket kann gegessene Kalorien und Makros in ${healthName} eintragen. Getränke und Wasser bleiben bei Bunny Sip.`} next={go('fertig')} canSkip>
+          <Button
+            label="Verbinden"
+            variant="soft"
+            onPress={async () => {
+              if (await connectHealth()) useSettings.getState().set({ health: true })
+              setStep('fertig')
+            }}
+          />
+        </Frame>
+      )
+    case 'fertig':
+      return <Frame step={step} pose="celebrating" title="Alles bereit!" text={`Dein Tagesziel: ${number(profile.goalKcal)} kcal. Leg los mit eurem ersten Wochenplan oder dem Einkauf.`} next={finish} nextLabel="Zur App" />
+  }
+  }
+}
+
+function HouseholdStep({ next }: { next: () => void }) {
+  const [code, setCode] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState('')
+  const join = async () => {
+    setBusy(true)
+    setMessage('')
+    try {
+      await api('/api/household/join', { method: 'POST', body: { code } })
+      await syncNow()
+      next()
+    } catch (e) {
+      setMessage(errorText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Frame step="haushalt" pose="basket" title="Kocht ihr zu zweit?" text="Rezepte, Plan und Einkaufsliste teilt ihr im Haushalt. Kalorien und Ziele bleiben bei jeder Person." next={next} nextLabel="Neuen Haushalt starten">
+      <Card className="gap-3">
+        <Text className="text-[15px] font-semibold text-ink">Einladungscode bekommen?</Text>
+        <TextField value={code} onChangeText={setCode} placeholder="z.B. K7Q2MX" autoCapitalize="characters" maxLength={12} />
+        <Button label="Haushalt beitreten" variant="soft" onPress={join} loading={busy} disabled={code.trim().length < 4} />
+        {message ? <Text className="text-[15px] text-danger">{message}</Text> : null}
+      </Card>
+      <Text className="text-[13px] text-ink-2">Einladen kannst du später jederzeit in den Einstellungen.</Text>
+    </Frame>
+  )
+}
+
+function GoalStep({ profile, onChange, next }: { profile: Profile; onChange: (p: Profile) => void; next: () => void }) {
+  return (
+    <Frame step="ziel" title="Dein Kalorienziel" text="Nur für dich sichtbar. Du kannst es jederzeit ändern." next={next}>
+      <GoalEditor profile={profile} onChange={onChange} />
+    </Frame>
+  )
+}
+
+function StoreStep({ next }: { next: () => void }) {
+  const household = useHousehold()
+  const put = useApp((s) => s.put)
+  return (
+    <Frame step="supermarkt" title="Euer Supermarkt" text="Die Liste sortiert sich nach dem Weg durch den Markt. Beim Einkaufen lernt sie eure Filiale kennen." next={next}>
+      <View className="flex-row flex-wrap gap-2">
+        {(Object.keys(STORES) as StoreId[]).map((id) => (
+          <Chip key={id} label={STORES[id].name} selected={household.store === id} onPress={() => put('household', { id: 'settings', store: id })} />
+        ))}
+      </View>
+    </Frame>
+  )
+}
+
+function AiStep({ next }: { next: () => void }) {
+  const [key, setKey] = useState('')
+  return (
+    <Frame
+      step="ki"
+      pose="buddy"
+      title="KI Helfer (optional)"
+      text="Mit einem eigenen OpenAI Schlüssel schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy."
+      next={async () => {
+        if (key.trim()) await saveAiKey(key.trim())
+        next()
+      }}
+      canSkip
+    >
+      <TextField value={key} onChangeText={setKey} placeholder="sk-..." autoCapitalize="none" autoCorrect={false} secureTextEntry />
+    </Frame>
+  )
+}

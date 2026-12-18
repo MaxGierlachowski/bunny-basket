@@ -1,4 +1,4 @@
-import type { Food, Ingredient, Nutrients } from './types.ts'
+import type { Food, Ingredient, Macros, Nutrients, Profile } from './types.ts'
 
 export const zero: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0 }
 
@@ -25,4 +25,22 @@ export function nutrientsOf(ingredients: Ingredient[], foods: Map<string, Food>)
 /** Nutrients of one portion of a recipe that makes `servings` portions. */
 export function perPortion(ingredients: Ingredient[], servings: number, foods: Map<string, Food>): Nutrients {
   return scale(nutrientsOf(ingredients, foods), 1 / Math.max(servings, 1))
+}
+
+const ACTIVITY = { wenig: 1.2, leicht: 1.375, mittel: 1.55, sehr: 1.725 }
+const AIM = { abnehmen: -400, halten: 0, zunehmen: 300 }
+
+/** Daily kcal goal from Mifflin St Jeor, rounded to 50. */
+export function goalFor(body: NonNullable<Profile['body']>) {
+  const base = 10 * body.weightKg + 6.25 * body.heightCm - 5 * body.age + (body.sex === 'm' ? 5 : -161)
+  return Math.round((base * ACTIVITY[body.activity] + AIM[body.aim]) / 50) * 50
+}
+
+/** Gram targets from the kcal goal and the macro split (protein and carbs 4 kcal/g, fat 9 kcal/g). */
+export function macroGrams(goalKcal: number, macros: Macros) {
+  return {
+    protein: Math.round((goalKcal * macros.protein) / 100 / 4),
+    carbs: Math.round((goalKcal * macros.carbs) / 100 / 4),
+    fat: Math.round((goalKcal * macros.fat) / 100 / 9),
+  }
 }
