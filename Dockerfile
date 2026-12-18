@@ -13,5 +13,5 @@ VOLUME /data
 EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://localhost:8787/api/health || exit 1
 USER node
-# Requires BETTER_AUTH_SECRET (refuses to start without it) and PUBLIC_URL.
+# Accounts live in Logto (LOGTO_ENDPOINT, API_RESOURCE), see docker-compose.yml.
 CMD ["node", "src/index.ts"]
