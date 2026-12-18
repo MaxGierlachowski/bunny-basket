@@ -1,0 +1,154 @@
+import { CATALOG } from '../../shared/catalog.ts'
+import { DEFAULT_MODEL, DEFAULT_TRANSCRIBE_MODEL, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate } from '../../shared/buddy.ts'
+import { perPortion } from '../../shared/nutrition.ts'
+import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
+import type { Db } from './db.ts'
+import { recordsOf } from './households.ts'
+
+/** Calls an OpenAI compatible API with the person's own key. */
+async function callApi(ai: AiSettings, path: string, body: BodyInit, json = true) {
+  const res = await fetch(`${(ai.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '')}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
+    body,
+    signal: AbortSignal.timeout(90_000),
+  })
+  const data = (await res.json().catch(() => null)) as any
+  if (!res.ok) throw new AiError(res.status, data?.error?.message ?? `AI answered ${res.status}`)
+  return data
+}
+
+export class AiError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
+const chat = (ai: AiSettings, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: ai.model || DEFAULT_MODEL, ...body }))
+
+const fn = (name: string, description: string, properties: object = {}, required: string[] = []) => ({
+  type: 'function',
+  function: { name, description, parameters: { type: 'object', properties, required, additionalProperties: false } },
+})
+
+const SLOT = { type: 'string', enum: ['fruehstueck', 'mittag', 'abend', 'snack'] }
+const DAY = { type: 'string', description: 'YYYY-MM-DD' }
+const NUM = { type: 'number' }
+
+const TOOLS = [
+  fn('find_recipes', 'Recipes in the household recipe book with kcal per portion. Empty query lists all.', { query: { type: 'string' } }),
+  fn('get_week_plan', 'Planned meals from today on.'),
+  fn('get_shopping_list', 'Open items on the shopping list.'),
+  fn('get_day_log', 'What the person logged on a day and their kcal goal.', { day: DAY }, ['day']),
+  fn('show_recipes', 'Show up to 3 recipe cards the person can pick from.', { recipeIds: { type: 'array', items: { type: 'string' } } }, ['recipeIds']),
+  fn('propose_plan', 'Suggest planning a recipe. The person confirms.', { recipeId: { type: 'string' }, day: DAY, slot: SLOT, portions: NUM, addToList: { type: 'boolean' } }, ['recipeId', 'day', 'slot', 'portions', 'addToList']),
+  fn('propose_list_items', 'Suggest items for the shopping list. The person confirms.', { items: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, grams: NUM }, required: ['name'] } } }, ['items']),
+  fn('propose_log', 'Suggest logging food the person ate. The person confirms.', { name: { type: 'string' }, slot: SLOT, day: DAY, kcal: NUM, protein: NUM, carbs: NUM, fat: NUM }, ['name', 'slot', 'day', 'kcal', 'protein', 'carbs', 'fat']),
+  fn('propose_recipe', 'Suggest a new recipe for the book. Ingredients as lines like "200 g Mehl". The person confirms.', {
+    name: { type: 'string' },
+    servings: NUM,
+    category: { type: 'string', enum: ['alltag', 'prep', 'fruehstueck', 'snack'] },
+    ingredients: { type: 'array', items: { type: 'string' } },
+    steps: { type: 'array', items: { type: 'string' } },
+  }, ['name', 'servings', 'category', 'ingredients', 'steps']),
+]
+
+const SYSTEM = (today: string) => `Du bist Buddy, der freundliche Hasen Assistent in der App Bunny Basket (Rezepte, Wochenplan, Einkaufsliste, Kalorien).
+Antworte kurz, warm und auf Deutsch (österreichische Begriffe wie Topfen, Paradeiser, Faschiertes sind willkommen). Heute ist ${today}.
+Ändere nie selbst etwas: nutze die propose_ und show_ Werkzeuge, die Person bestätigt dann in der App.
+Getränke und Wasser trackt die App nicht. Gib keine medizinischen Diagnosen.`
+
+/** Runs Buddy: read tools are answered here, suggestions come back as widgets. */
+export async function buddy(db: Db, userId: string, { ai, messages, today }: BuddyRequest) {
+  const foods = new Map<string, Food>([...CATALOG, ...recordsOf<Food>(db, userId, 'food')].map((f) => [f.id, f]))
+  const recipes = recordsOf<Recipe>(db, userId, 'recipe')
+  const widgets: BuddyWidget[] = []
+
+  const run = (name: string, args: any): unknown => {
+    switch (name) {
+      case 'find_recipes': {
+        const query = String(args.query ?? '').toLowerCase()
+        return recipes
+          .filter((r) => !query || r.name.toLowerCase().includes(query) || r.category === query)
+          .slice(0, 30)
+          .map((r) => ({ id: r.id, name: r.name, category: r.category, minutes: r.minutes, kcalPerPortion: Math.round(perPortion(r.ingredients, r.servings, foods).kcal) }))
+      }
+      case 'get_week_plan':
+        return recordsOf<PlanEntry>(db, userId, 'plan')
+          .filter((p) => p.day >= today)
+          .map((p) => ({ ...p, recipe: recipes.find((r) => r.id === p.recipeId)?.name }))
+      case 'get_shopping_list':
+        return recordsOf<ListItem>(db, userId, 'list').filter((i) => !i.done).map((i) => i.name)
+      case 'get_day_log': {
+        const profile = recordsOf<{ goalKcal?: number }>(db, userId, 'profile')[0]
+        const entries = recordsOf<LogEntry>(db, userId, 'log').filter((e) => e.day === args.day)
+        return { goalKcal: profile?.goalKcal, entries: entries.map(({ name, slot, kcal }) => ({ name, slot, kcal })) }
+      }
+      case 'show_recipes':
+        widgets.push({ type: 'recipes', recipeIds: args.recipeIds.filter((id: string) => recipes.some((r) => r.id === id)).slice(0, 3) })
+        return 'shown'
+      case 'propose_plan':
+        widgets.push({ type: 'plan', recipeId: args.recipeId, day: args.day, slot: args.slot, portions: args.portions, addToList: args.addToList })
+        return 'waiting for confirmation'
+      case 'propose_list_items':
+        widgets.push({ type: 'list', items: args.items })
+        return 'waiting for confirmation'
+      case 'propose_log': {
+        const { name, slot, day, kcal, protein, carbs, fat } = args
+        widgets.push({ type: 'log', entry: { name, slot, day, kcal, protein, carbs, fat } })
+        return 'waiting for confirmation'
+      }
+      case 'propose_recipe':
+        widgets.push({ type: 'recipe', recipe: args })
+        return 'waiting for confirmation'
+      default:
+        return 'unknown tool'
+    }
+  }
+
+  const history: any[] = [{ role: 'system', content: SYSTEM(today) }, ...messages.slice(-20)]
+  for (let round = 0; round < 6; round++) {
+    const data = await chat(ai, { messages: history, tools: TOOLS })
+    const message = data.choices?.[0]?.message
+    if (!message?.tool_calls?.length) return { reply: message?.content ?? '', widgets }
+    history.push(message)
+    for (const call of message.tool_calls) {
+      let result: unknown
+      try {
+        result = run(call.function.name, JSON.parse(call.function.arguments || '{}'))
+      } catch {
+        result = 'invalid arguments'
+      }
+      history.push({ role: 'tool', tool_call_id: call.id, content: JSON.stringify(result) })
+    }
+  }
+  return { reply: 'Das war mir gerade zu viel auf einmal. Magst du es nochmal kürzer fragen?', widgets }
+}
+
+/** Estimates name, portion size and nutrients from a description or a photo (base64 JPEG). */
+export async function estimate(ai: AiSettings, input: { text?: string; image?: string }): Promise<Estimate> {
+  const content: any[] = [{ type: 'text', text: input.text || 'Was ist auf dem Foto und wie viel davon?' }]
+  if (input.image) content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${input.image}` } })
+  const data = await chat(ai, {
+    messages: [
+      { role: 'system', content: 'Schätze das Essen: kurzer deutscher Name, Portion in Gramm und Nährwerte für die ganze Portion. Antworte nur mit JSON: {"name","grams","kcal","protein","carbs","fat"}.' },
+      { role: 'user', content },
+    ],
+    response_format: { type: 'json_object' },
+  })
+  const result = JSON.parse(data.choices?.[0]?.message?.content ?? '{}')
+  const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0))
+  return { name: String(result.name ?? 'Essen'), grams: n(result.grams), kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
+}
+
+/** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */
+export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4a') {
+  const form = new FormData()
+  form.append('model', DEFAULT_TRANSCRIBE_MODEL)
+  form.append('language', 'de')
+  form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `voice.${mime.split('/')[1] ?? 'm4a'}`)
+  const data = await callApi(ai, '/audio/transcriptions', form, false)
+  return String(data.text ?? '')
+}

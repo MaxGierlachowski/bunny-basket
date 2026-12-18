@@ -5,14 +5,13 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      # Required. Long random string, e.g. `openssl rand -hex 32`. Changing it signs everybody out.
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET}
-      # Public HTTPS address of the API as the apps see it, e.g. https://bunny.example.com
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8787}
+      # Logto tenant that signs the access tokens, and the API resource indicator configured there.
+      LOGTO_ENDPOINT: ${LOGTO_ENDPOINT:-https://auth.bunny-basket.hosting.home.mxgi.io}
+      API_RESOURCE: ${API_RESOURCE:-https://bunny-basket.hosting.home.mxgi.io/api}
       # Behind Traefik (Dokploy) the client address comes from X-Real-IP. Only honoured from private network peers;
       # set to false when clients connect directly.
       TRUST_PROXY: ${TRUST_PROXY:-true}
-      # Optional, comma separated extra web origins allowed for CORS and auth (e.g. a hosted web build).
+      # Optional, comma separated extra web origins allowed for CORS (e.g. a hosted web build).
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
     volumes:
       - bunny-basket-data:/data
