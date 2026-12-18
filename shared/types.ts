@@ -7,13 +7,26 @@ export type Department =
   | 'konserven' | 'backen' | 'fruehstueck' | 'suesses' | 'getraenke' | 'tiefkuehl' | 'drogerie' | 'aktion' | 'sonstiges'
 
 /** A product or basic food, nutrients per 100 g (or 100 ml). */
-export type Food = { id: string; name: string; per100: Nutrients; department: Department; barcode?: string }
+export type Food = { id: string; name: string; per100: Nutrients; department: Department; barcode?: string; brand?: string }
 
 export type Ingredient = { foodId: string; grams: number }
 
 export type RecipeCategory = 'alltag' | 'prep' | 'fruehstueck' | 'snack'
 
-export type Recipe = { id: string; name: string; servings: number; category: RecipeCategory; ingredients: Ingredient[]; steps: string[] }
+export type Recipe = {
+  id: string
+  name: string
+  servings: number
+  category: RecipeCategory
+  ingredients: Ingredient[]
+  steps: string[]
+  minutes?: number
+  /** Meal prep: keeps in the freezer. */
+  freezable?: boolean
+  image?: string
+  source?: string
+  favorite?: boolean
+}
 
 /** A "Mahlzeit": a saved set of ingredients for one portion, e.g. a breakfast burrito. */
 export type Meal = { id: string; name: string; ingredients: Ingredient[] }
