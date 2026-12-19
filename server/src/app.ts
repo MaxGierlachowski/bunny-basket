@@ -12,6 +12,7 @@ import { AiError, buddy, estimate, transcribe } from './ai.ts'
 import { createVerifier, type AuthConfig } from './auth.ts'
 import type { Db } from './db.ts'
 import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
+import { chefkochRecipe, discover } from './chefkoch.ts'
 import { productByBarcode, searchProducts } from './products.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from './security.ts'
@@ -31,7 +32,7 @@ function peerAddress(c: Context) {
   }
 }
 
-const ai = z.object({ key: z.string().min(10).max(500), model: z.string().max(100).optional(), baseUrl: z.url().startsWith('https://').optional() })
+const ai = z.object({ key: z.string().min(10).max(500), provider: z.enum(['openai', 'anthropic', 'google', 'mistral', 'custom']).optional(), model: z.string().max(100).optional(), baseUrl: z.url().startsWith('https://').optional() })
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 const schemas = {
@@ -132,6 +133,14 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json(q.length < 2 ? [] : await searchProducts(q.slice(0, 80)))
   })
 
+  api.get('/recipes/discover', async (c) => {
+    const offset = Math.min(Math.max(Number(c.req.query('offset')) || 0, 0), 1000)
+    return c.json(await discover((c.req.query('q') ?? '').trim().slice(0, 80), offset).catch(() => []))
+  })
+  api.get('/recipes/chefkoch/:id{[0-9]{1,20}}', async (c) => {
+    const recipe = await chefkochRecipe(c.req.param('id')).catch(() => null)
+    return recipe ? c.json(recipe) : c.json({ error: 'Rezept nicht gefunden' }, 404)
+  })
   api.post('/recipes/import', json(schemas.importUrl), async (c) => {
     const recipe = await importRecipe(c.req.valid('json').url).catch(() => null)
     return recipe ? c.json(recipe) : c.json({ error: 'Auf dieser Seite wurde kein Rezept gefunden', code: 'NO_RECIPE' }, 422)

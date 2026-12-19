@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises'
+import { itemFromLine, type ImportedRecipe } from '../../shared/ingredients.ts'
+import { chefkochId, chefkochRecipe } from './chefkoch.ts'
 import { isPrivateAddress } from './security.ts'
-
-export type ImportedRecipe = { name: string; servings: number; minutes?: number; image?: string; source: string; ingredients: string[]; steps: string[] }
 
 /** Only public https addresses: the server must not be a door into our own network. */
 async function assertPublic(url: URL) {
@@ -62,14 +62,16 @@ export function parseRecipeHtml(html: string, source: string): ImportedRecipe | 
       minutes: minutesOf(recipe.totalTime ?? recipe.cookTime),
       image: typeof image === 'string' ? image : image?.url,
       source,
-      ingredients: [recipe.recipeIngredient ?? recipe.ingredients ?? []].flat().map(text).filter(Boolean),
+      items: [recipe.recipeIngredient ?? recipe.ingredients ?? []].flat().map(text).filter(Boolean).map(itemFromLine),
       steps: stepsOf(recipe.recipeInstructions).filter(Boolean),
     }
   }
   return null
 }
 
-export async function importRecipe(link: string) {
+export async function importRecipe(link: string): Promise<ImportedRecipe | null> {
+  const chefkoch = chefkochId(link)
+  if (chefkoch) return chefkochRecipe(chefkoch)
   let url = new URL(link)
   // Follow redirects by hand, so every hop gets the same address check.
   for (let hop = 0; hop < 4; hop++) {
