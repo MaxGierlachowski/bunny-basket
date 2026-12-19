@@ -6,10 +6,25 @@ export type Department =
   | 'obst-gemuese' | 'brot' | 'feinkost' | 'fleisch-fisch' | 'kuehlregal' | 'eier' | 'trocken'
   | 'konserven' | 'backen' | 'fruehstueck' | 'suesses' | 'getraenke' | 'tiefkuehl' | 'drogerie' | 'aktion' | 'sonstiges'
 
-/** A product or basic food, nutrients per 100 g (or 100 ml). */
-export type Food = { id: string; name: string; per100: Nutrients; department: Department; barcode?: string; brand?: string }
+/** Where a food comes from: the Bundeslebensmittelschlüssel, Open Food Facts, or the household itself. */
+export type FoodSource = 'bls' | 'off' | 'own'
 
-export type Ingredient = { foodId: string; grams: number }
+/** A product or basic food, nutrients per 100 g (or 100 ml when unit is ml). */
+export type Food = {
+  id: string
+  name: string
+  per100: Nutrients
+  department: Department
+  barcode?: string
+  brand?: string
+  source?: FoodSource
+  unit?: 'ml'
+  /** Pack size as printed, e.g. "500 g". */
+  quantity?: string
+}
+
+/** grams is ml for liquids. text is the line from the recipe source, e.g. "2 Zwiebel(n)". */
+export type Ingredient = { foodId: string; grams: number; text?: string }
 
 export type RecipeCategory = 'alltag' | 'prep' | 'fruehstueck' | 'snack'
 
@@ -27,6 +42,10 @@ export type Recipe = {
   source?: string
   favorite?: boolean
   emoji?: string
+  /** Nutrients of one portion as the source states them, used while ingredients are unknown. */
+  nutrition?: Nutrients
+  /** Rating of the source, e.g. Chefkoch stars. */
+  rating?: number
   /** Last time someone tapped "Fertig gekocht". */
   cookedAt?: string
 }

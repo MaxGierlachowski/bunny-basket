@@ -1,9 +1,11 @@
 import * as Application from 'expo-application'
 import { router } from 'expo-router'
-import { Alert, Switch, Text, View } from 'react-native'
+import { Switch, Text, View } from 'react-native'
 import { STORES, type StoreId } from '@shared/aisles.ts'
 import { Button, Group, ListRow, Page, Segmented } from '@/components/ui'
 import { api, errorText } from '@/lib/api'
+import { dialog } from '@/lib/dialog'
+import { enableReminders } from '@/lib/reminders'
 import { useAuth, useDisplayName } from '@/lib/auth'
 import { number } from '@/lib/format'
 import { healthName } from '@/lib/health'
@@ -25,13 +27,13 @@ export default function Settings() {
   const lastSynced = useApp((s) => s.sync.lastSyncedAt)
 
   const leave = () =>
-    Alert.alert('Abmelden?', 'Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.', [
+    dialog('Abmelden?', 'Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.', [
       { text: 'Abbrechen', style: 'cancel' },
       { text: 'Abmelden', style: 'destructive', onPress: signOut },
     ])
 
   const deleteAccount = () =>
-    Alert.alert('Konto löschen?', 'Dein Konto, dein Tagebuch und dein Ziel werden endgültig gelöscht. Teilt ihr einen Haushalt, bleiben Rezepte und Liste bei den anderen.', [
+    dialog('Konto löschen?', 'Dein Konto, dein Tagebuch und dein Ziel werden endgültig gelöscht. Teilt ihr einen Haushalt, bleiben Rezepte und Liste bei den anderen.', [
       { text: 'Abbrechen', style: 'cancel' },
       {
         text: 'Endgültig löschen',
@@ -43,7 +45,7 @@ export default function Settings() {
             useSettings.getState().set({ onboarded: false })
             await signOut()
           } catch (e) {
-            Alert.alert('Hat nicht geklappt', errorText(e))
+            dialog('Hat nicht geklappt', errorText(e))
           }
         },
       },
@@ -90,7 +92,12 @@ export default function Settings() {
         onChange={(bunnyMoments) => settings.set({ bunnyMoments })}
       />
       <Group>
-        <ListRow title="Vorschläge" sub="Was kochen, vergessen zu loggen?" right={<Switch value={settings.nudges} onValueChange={(nudges) => settings.set({ nudges })} trackColor={{ true: c.primary }} />} />
+        <ListRow title="Vorschläge" sub="Vergessen zu loggen?" right={<Switch value={settings.nudges} onValueChange={(nudges) => settings.set({ nudges })} trackColor={{ true: c.primary }} />} />
+        <ListRow
+          title="Erinnerungen"
+          sub="Heute kochen oder preppen, einkaufen, Sonntag der Wochenplan"
+          right={<Switch value={settings.reminders} onValueChange={(on) => (on ? enableReminders() : settings.set({ reminders: false }))} trackColor={{ true: c.primary }} />}
+        />
         <ListRow
           title="Synchronisieren"
           sub={lastSynced ? `${SYNC_TEXT[sync]} · ${new Date(lastSynced).toLocaleString('de-AT', { dateStyle: 'short', timeStyle: 'short' })}` : SYNC_TEXT[sync]}
@@ -101,7 +108,7 @@ export default function Settings() {
       <Button label="Abmelden" variant="soft" onPress={leave} />
       <Button label="Konto löschen" variant="plain" onPress={deleteAccount} />
       <Text className="pt-2 text-center text-[13px] text-ink-3">
-        Bunny Basket {Application.nativeApplicationVersion} ({Application.nativeBuildVersion}) · Produktdaten von Open Food Facts (ODbL)
+        Bunny Basket {Application.nativeApplicationVersion} ({Application.nativeBuildVersion}) · Lebensmittel: BLS 4.0, Max Rubner-Institut (CC BY 4.0) · Produkte: Open Food Facts (ODbL) · Rezepte: Chefkoch
       </Text>
     </Page>
   )

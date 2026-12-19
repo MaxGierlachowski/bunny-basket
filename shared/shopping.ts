@@ -1,4 +1,5 @@
 import type { Food, ListItem, PlanEntry, Recipe } from './types.ts'
+import { shortName } from './foods.ts'
 
 /**
  * Ingredients of planned recipes as list items, same foods merged and scaled to the planned portions.
@@ -15,7 +16,7 @@ export function planToList(plan: PlanEntry[], recipes: Map<string, Recipe>, food
   }
   return [...grams].flatMap(([foodId, g]) => {
     const food = foods.get(foodId)
-    return food ? [{ id: foodId, name: food.name, grams: Math.ceil(g), department: food.department, done: false }] : []
+    return food ? [{ id: foodId, name: shortName(food, true), grams: Math.ceil(g), department: food.department, done: false }] : []
   })
 }
 

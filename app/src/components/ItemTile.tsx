@@ -31,7 +31,8 @@ export function ItemTile({ name, department, qty, state, size, onPress, onLongPr
       <View style={state === 'cart' ? { opacity: 0.5 } : undefined}>
         <Emoji name={foodEmoji({ name, department })} size={size * 0.38} />
       </View>
-      <Text numberOfLines={2} className={cn('text-center text-[12px] font-semibold leading-tight', onList ? 'text-[#1C2620]' : state === 'cart' ? 'text-ink-2' : 'text-ink')}>
+      {/* Long words get a real hyphen and shrink a little instead of breaking anywhere ("Cherrytomate/n") */}
+      <Text numberOfLines={2} adjustsFontSizeToFit minimumFontScale={0.75} android_hyphenationFrequency="normal" className={cn('text-center text-[12px] font-semibold leading-tight', onList ? 'text-[#1C2620]' : state === 'cart' ? 'text-ink-2' : 'text-ink')}>
         {name}
       </Text>
       {qty ? (

@@ -93,7 +93,13 @@
           }
         }
       ],
-      "./plugins/withUploadSigning.js"
+      "./plugins/withUploadSigning.js",
+      [
+        "expo-notifications",
+        {
+          "color": "#2F7A4B"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

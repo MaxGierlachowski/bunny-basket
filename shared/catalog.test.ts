@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { CATALOG, STARTER_RECIPES } from './catalog.ts'
+import { LEGACY_FOODS } from './catalog.ts'
 
-test('catalogue ids are unique and starter recipes only use known foods', () => {
-  const ids = new Set(CATALOG.map((f) => f.id))
-  assert.equal(ids.size, CATALOG.length)
-  for (const recipe of STARTER_RECIPES) for (const i of recipe.ingredients) assert.ok(ids.has(i.foodId), `${recipe.id}: ${i.foodId}`)
+test('legacy food ids are unique', () => {
+  assert.equal(new Set(LEGACY_FOODS.map((f) => f.id)).size, LEGACY_FOODS.length)
 })

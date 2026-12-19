@@ -9,7 +9,9 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Uniwind } from 'uniwind'
+import { DialogHost } from '@/components/DialogHost'
 import { AuthProvider, useAuth } from '@/lib/auth'
+import { useReminders } from '@/lib/reminders'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 
@@ -22,6 +24,7 @@ function Navigation() {
   const onboarded = useSettings((s) => s.onboarded)
   const appearance = useSettings((s) => s.appearance)
   const colors = useThemeColors()
+  useReminders(signedIn && onboarded)
 
   useEffect(() => {
     Uniwind.setTheme(appearance)
@@ -61,6 +64,8 @@ function Navigation() {
           <Stack.Screen name="recipe/[id]" />
           <Stack.Screen name="recipe/edit" options={{ presentation: 'modal' }} />
           <Stack.Screen name="recipe/import" options={sheet([0.92])} />
+          <Stack.Screen name="recipe/chefkoch" />
+          <Stack.Screen name="food/new" options={sheet([0.92])} />
           <Stack.Screen name="cook/[id]" options={{ presentation: 'fullScreenModal' }} />
           <Stack.Screen name="cook/done" options={sheet([0.7])} />
           <Stack.Screen name="meal/edit" options={{ presentation: 'modal' }} />
@@ -72,7 +77,10 @@ function Navigation() {
           <Stack.Screen name="settings/store" />
           <Stack.Screen name="goal-reached" options={sheet([0.55])} />
         </Stack.Protected>
+        {/* Last, so it is never the fallback screen when a guard hides "/" */}
+        <Stack.Screen name="callback" options={{ animation: 'none' }} />
       </Stack>
+      <DialogHost />
     </>
   )
 }

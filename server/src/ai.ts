@@ -1,13 +1,14 @@
-import { CATALOG } from '../../shared/catalog.ts'
-import { DEFAULT_MODEL, DEFAULT_TRANSCRIBE_MODEL, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate } from '../../shared/buddy.ts'
-import { perPortion } from '../../shared/nutrition.ts'
+import { LEGACY_FOODS } from '../../shared/catalog.ts'
+import { BLS_FOODS } from '../../shared/foods.ts'
+import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate } from '../../shared/buddy.ts'
+import { recipePortion } from '../../shared/nutrition.ts'
 import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
 import type { Db } from './db.ts'
 import { recordsOf } from './households.ts'
 
 /** Calls an OpenAI compatible API with the person's own key. */
 async function callApi(ai: AiSettings, path: string, body: BodyInit, json = true) {
-  const res = await fetch(`${(ai.baseUrl || 'https://api.openai.com/v1').replace(/\/+$/, '')}${path}`, {
+  const res = await fetch(`${aiTarget(ai).baseUrl}${path}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
     body,
@@ -26,7 +27,7 @@ export class AiError extends Error {
   }
 }
 
-const chat = (ai: AiSettings, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: ai.model || DEFAULT_MODEL, ...body }))
+const chat = (ai: AiSettings, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: aiTarget(ai).model, ...body }))
 
 const fn = (name: string, description: string, properties: object = {}, required: string[] = []) => ({
   type: 'function',
@@ -62,7 +63,7 @@ Getränke und Wasser trackt die App nicht. Gib keine medizinischen Diagnosen.`
 
 /** Runs Buddy: read tools are answered here, suggestions come back as widgets. */
 export async function buddy(db: Db, userId: string, { ai, messages, today }: BuddyRequest) {
-  const foods = new Map<string, Food>([...CATALOG, ...recordsOf<Food>(db, userId, 'food')].map((f) => [f.id, f]))
+  const foods = new Map<string, Food>([...LEGACY_FOODS, ...BLS_FOODS, ...recordsOf<Food>(db, userId, 'food')].map((f) => [f.id, f]))
   const recipes = recordsOf<Recipe>(db, userId, 'recipe')
   const widgets: BuddyWidget[] = []
 
@@ -73,7 +74,7 @@ export async function buddy(db: Db, userId: string, { ai, messages, today }: Bud
         return recipes
           .filter((r) => !query || r.name.toLowerCase().includes(query) || r.category === query)
           .slice(0, 30)
-          .map((r) => ({ id: r.id, name: r.name, category: r.category, minutes: r.minutes, kcalPerPortion: Math.round(perPortion(r.ingredients, r.servings, foods).kcal) }))
+          .map((r) => ({ id: r.id, name: r.name, category: r.category, minutes: r.minutes, kcalPerPortion: Math.round(recipePortion(r, foods).kcal) }))
       }
       case 'get_week_plan':
         return recordsOf<PlanEntry>(db, userId, 'plan')
@@ -136,9 +137,11 @@ export async function estimate(ai: AiSettings, input: { text?: string; image?: s
       { role: 'system', content: 'Schätze das Essen: kurzer deutscher Name, Portion in Gramm und Nährwerte für die ganze Portion. Antworte nur mit JSON: {"name","grams","kcal","protein","carbs","fat"}.' },
       { role: 'user', content },
     ],
-    response_format: { type: 'json_object' },
+    // Only OpenAI knows response_format for sure, the others get the JSON from the prompt.
+    ...((ai.provider ?? 'openai') === 'openai' && { response_format: { type: 'json_object' } }),
   })
-  const result = JSON.parse(data.choices?.[0]?.message?.content ?? '{}')
+  const answer = String(data.choices?.[0]?.message?.content ?? '')
+  const result = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? '{}')
   const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0))
   return { name: String(result.name ?? 'Essen'), grams: n(result.grams), kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
 }
@@ -149,6 +152,7 @@ export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4
   form.append('model', DEFAULT_TRANSCRIBE_MODEL)
   form.append('language', 'de')
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `voice.${mime.split('/')[1] ?? 'm4a'}`)
+  if ((ai.provider ?? 'openai') !== 'openai' && !ai.baseUrl) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
   const data = await callApi(ai, '/audio/transcriptions', form, false)
   return String(data.text ?? '')
 }

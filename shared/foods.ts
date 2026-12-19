@@ -1,0 +1,188 @@
+import { BLS_TABLE } from './bls-data.ts'
+import type { Department, Food } from './types.ts'
+
+/**
+ * The food database: the Bundeslebensmittelschlüssel (generic foods, drinks and dishes, German) plus whatever the
+ * household added (scanned or own products). Open Food Facts brand products come from the server on top.
+ */
+
+export const simplify = (text: string) =>
+  text.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** Department from the BLS main group (first letter of the code) and a few words of the name. */
+function blsDepartment(code: string, name: string): Department {
+  const n = name.toLowerCase()
+  if (/tiefgefroren|tk\b/.test(n)) return 'tiefkuehl'
+  if (/konserve|in dose/.test(n)) return 'konserven'
+  switch (code[0]) {
+    case 'B':
+      return 'brot'
+    case 'C':
+      return /flocke|müsli/.test(n) ? 'fruehstueck' : /mehl|grieß/.test(n) ? 'backen' : 'trocken'
+    case 'D':
+      return /keks|waffel|lebkuchen|praline|kuchen|torte/.test(n) ? 'suesses' : 'brot'
+    case 'E':
+      return /teigwaren/.test(n) ? 'trocken' : 'eier'
+    case 'F':
+    case 'G':
+    case 'K':
+      return /stärke|mehl|püree|pulver/.test(n) ? 'trocken' : 'obst-gemuese'
+    case 'H':
+      return /tofu/.test(n) ? 'kuehlregal' : /sprossen|keimlinge/.test(n) ? 'obst-gemuese' : 'trocken'
+    case 'M':
+      return 'kuehlregal'
+    case 'N':
+    case 'P':
+      return 'getraenke'
+    case 'Q':
+      return /butter|margarine/.test(n) ? 'kuehlregal' : 'sonstiges'
+    case 'R':
+      return /senf|ketchup|mayonnaise|sauce|soße/.test(n) ? 'feinkost' : 'sonstiges'
+    case 'S':
+      return /zucker|backpulver/.test(n) ? 'backen' : /honig|konfitüre|marmelade/.test(n) ? 'fruehstueck' : /eis\b|eis$/.test(n) ? 'tiefkuehl' : 'suesses'
+    case 'T':
+    case 'U':
+    case 'V':
+    case 'W':
+      return 'fleisch-fisch'
+    default:
+      return 'sonstiges'
+  }
+}
+
+/** Drinks and milk are measured in ml. */
+const isLiquid = (code: string, name: string) => code[0] === 'N' || code[0] === 'P' || /^(kuhmilch|milch|buttermilch|kefir|.*drink\b|.*saft\b|.*brühe\b)/i.test(name)
+
+/** Water is Bunny Sip's job, it stays out of the search. */
+const SKIP = /^(trinkwasser|mineralwasser|tafelwasser|leitungswasser|quellwasser|heilwasser)/i
+
+export const BLS_FOODS: Food[] = BLS_TABLE.split('\n').flatMap((line) => {
+  const [code, name, kcal, protein, carbs, fat] = line.split(';')
+  if (SKIP.test(name)) return []
+  const food: Food = { id: `bls:${code}`, name, source: 'bls', department: blsDepartment(code, name), per100: { kcal: +kcal, protein: +protein, carbs: +carbs, fat: +fat } }
+  if (isLiquid(code, name)) food.unit = 'ml'
+  return [food]
+})
+
+const BY_ID = new Map(BLS_FOODS.map((f) => [f.id, f]))
+export const blsFood = (id: string) => BY_ID.get(id)
+
+/** Austrian and everyday words to the words the BLS uses. */
+const SYNONYMS: Record<string, string> = {
+  topfen: 'speisequark', paradeiser: 'tomate', karfiol: 'blumenkohl', erdaepfel: 'kartoffel', faschiertes: 'hackfleisch', obers: 'sahne',
+  schlagobers: 'schlagsahne', marille: 'aprikose', marillen: 'aprikose', melanzani: 'aubergine', kren: 'meerrettich', fisolen: 'gruene bohnen',
+  ribisel: 'johannisbeere', hendl: 'haehnchen', huhn: 'haehnchen', huehnerbrust: 'haehnchen brust', semmel: 'broetchen', semmeln: 'broetchen',
+  kohlsprossen: 'rosenkohl', zwetschke: 'pflaume', kukuruz: 'mais', eierschwammerl: 'pfifferling', ei: 'huehnerei', eier: 'huehnerei',
+  karotte: 'moehre', karotten: 'moehre', rahm: 'sauerrahm', vogerlsalat: 'feldsalat', jungzwiebel: 'lauchzwiebel', porree: 'lauch',
+  nudeln: 'teigwaren', spaghetti: 'teigwaren', pasta: 'teigwaren', penne: 'teigwaren', haferflocken: 'hafer flocken',
+  knoblauchzehe: 'knoblauch', knoblauchzehen: 'knoblauch', lauchstange: 'lauch', lauchstangen: 'lauch', paprikaschote: 'paprika', paprikaschoten: 'paprika',
+  chilischote: 'chili', chilischoten: 'chili', fruehlingszwiebel: 'lauchzwiebel', fruehlingszwiebeln: 'lauchzwiebel', haehnchenbrustfilet: 'haehnchen brustfilet',
+  haehnchenbrustfilets: 'haehnchen brust', huehnerbrustfilet: 'haehnchen brust', zwiebel: 'speisezwiebel', zwiebeln: 'speisezwiebel',
+  milch: 'vollmilch frisch', schinken: 'schwein kochschinken', mehl: 'weizen mehl', zucker: 'zucker weiss', salz: 'speisesalz', paprika: 'gemuesepaprika rot',
+  moehre: 'karotte moehre', moehren: 'karotte moehre', pfeffer: 'pfeffer schwarz', oel: 'rapsoel', sahne: 'schlagsahne', creme: 'sauerrahm', haehnchenbrust: 'haehnchen brustfilet',
+  pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnuesse: 'walnuss', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel', haselnuesse: 'haselnuss',
+}
+
+/** Name of the food shown in lists: "Kaffee (Getränk) mit Milch" stays, but "Feta mind. 45 % Fett i. Tr." becomes "Feta". */
+export function shortName(food: Pick<Food, 'name' | 'source'>, plain = false) {
+  if (food.source !== 'bls') return food.name
+  // plain (shopping list): also without fat levels, "Gouda 48 % Fett i. Tr." becomes "Gouda"
+  return food.name
+    .replace(plain ? /\s+(mind\.|<|\d+(,\d+)?\s*%).*$/ : /\s+mind\..*$/, '')
+    .replace(/\s+i\. Tr\.$/, '')
+    .replace(/,\s*$/, '').replace(/,\s*(roh|frisch)$/, '').replace(/\s+roh$/, '').trim()
+}
+
+const STEMS = /(innen|chen|en|er|n|e|s)$/
+
+/** The words of a search, once as typed and once with the BLS words for Austrian and everyday names. */
+function variantsOf(query: string) {
+  const typed = simplify(query).split(' ').filter(Boolean)
+  const mapped = typed.flatMap((w) => (SYNONYMS[w] ?? w).split(' '))
+  return mapped.join(' ') === typed.join(' ') ? [typed] : [typed, mapped]
+}
+
+/**
+ * Score of a food for a search: every query word has to appear in the name (as a word start), names that start with
+ * the first word, plain ("roh") and short names win. 0 means no match.
+ */
+export function scoreFood(food: Food, words: string[]) {
+  if (!words.length) return 0
+  const name = simplify(food.name)
+  const nameWords = name.split(' ')
+  let score = 0
+  for (const [i, word] of words.entries()) {
+    const stem = word.length > 4 ? word.replace(STEMS, '') : word
+    const at = nameWords.findIndex((w) => w.startsWith(stem))
+    if (at < 0) {
+      // Inside a compound word ("Gemüsepaprika"): still a match, but a weaker one.
+      if (stem.length > 4 && nameWords.some((w) => w.includes(stem))) score += 12
+      else return 0
+      continue
+    }
+    score += at === 0 ? 30 : at < 2 ? 15 : 8
+    if (nameWords[at] === word || nameWords[at] === stem) score += 10
+    else if (nameWords[at].length > word.length + 3) score -= 8 // "Paprikaspeckwurst" for "Paprika"
+    if (i === 0 && at === 0) score += 20
+  }
+  if (/\broh\b|\bgetraenk\b/.test(name)) score += 6
+  // Basic foods before dishes made of them ("Paprika roh" before "Paprika-Tomaten-Gemüse gedünstet").
+  if (food.source === 'bls' && /^bls:[XYD]/.test(food.id)) score -= 12
+  if (/\p{L}-\p{L}/u.test(food.name)) score -= 8 // "Schinken-Käsepastete", "Möhren-Nuss-Kuchen"
+  if (/\b(geduenstet|gegart|gebacken|gebraten|frittiert|zubereitet|gekocht|mit)\b/.test(name)) score -= 8
+  if (food.source !== 'bls') score += 25 // the household's own products first
+  return score - nameWords.length * 2
+}
+
+/** Best matches for a search in the household's foods and the BLS. */
+export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20): Food[] {
+  const variants = variantsOf(query)
+  if (!variants[0].length) return []
+  const seen = new Set<string>()
+  const scored: { food: Food; score: number }[] = []
+  for (const food of [...own, ...BLS_FOODS]) {
+    if (seen.has(food.id)) continue
+    seen.add(food.id)
+    // The BLS words for a synonym ("Topfen" for "Speisequark") count a bit more than the words as typed.
+    const score = Math.max(...variants.map((words, i) => scoreFood(food, words) && scoreFood(food, words) + (i ? 15 : 0)))
+    if (score > 0) scored.push({ food, score })
+  }
+  return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.food)
+}
+
+/** The single best food for an ingredient name from a recipe ("Zwiebel(n), rote"), or undefined. */
+export function bestFood(name: string, own: Iterable<Food> = []) {
+  // "Salz und Pfeffer" is the salt: the first of two things is the one that weighs
+  const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ').split(/\s+(?:und|oder)\s+/)[0]
+  return searchFoods(cleaned, own, 1)[0] ?? searchFoods(cleaned.split(/[,/]/)[0], own, 1)[0]
+}
+
+/** Typical weight of one piece, for recipes that say "2 Zwiebeln". */
+const PIECES: [RegExp, number][] = [
+  [/knoblauch/, 4], [/\bei(er)?\b|eigelb|eiweiss/, 60], [/zwiebel/, 80], [/schalotte/, 30], [/fruehlingszwiebel|lauchzwiebel|jungzwiebel/, 20],
+  [/paprika/, 150], [/tomate|paradeis/, 100], [/kartoffel|erdaepfel/, 120], [/karotte|moehre/, 80], [/zucchini/, 250], [/aubergine|melanzani/, 300],
+  [/gurke/, 400], [/apfel/, 150], [/banane/, 120], [/zitrone|limette/, 80], [/orange/, 180], [/avocado/, 170], [/lauch|porree/, 200],
+  [/chili/, 10], [/vanilleschote/, 3], [/lorbeer/, 0.2], [/semmel|broetchen/, 60], [/tortilla|wrap/, 60], [/haehnchenbrust|huehnerbrust/, 150],
+  [/dose/, 400], [/brokkoli|blumenkohl|karfiol/, 500], [/kohlrabi/, 300], [/mozzarella/, 125], [/feta/, 200], [/salat|kopfsalat/, 300], [/ingwer/, 20],
+]
+
+const UNITS: Record<string, number> = {
+  g: 1, gr: 1, gramm: 1, kg: 1000, mg: 0.001, ml: 1, cl: 10, dl: 100, l: 1000, liter: 1000, el: 15, essloeffel: 15, tl: 5, teeloeffel: 5,
+  msp: 0.5, messerspitze: 0.5, prise: 0.5, prisen: 0.5, schuss: 10, spritzer: 2, tasse: 240, tassen: 240, cup: 240, becher: 200, dose: 400,
+  dosen: 400, pkg: 250, pck: 250, packung: 250, paeckchen: 10, bund: 50, handvoll: 30, scheibe: 25, scheiben: 25, stange: 100, stangen: 100,
+  zehe: 4, zehen: 4, glas: 300, schaelchen: 125, schale: 125, beutel: 125, wuerfel: 42, blatt: 2, blaetter: 2, zweig: 2, stiel: 2,
+}
+
+/** Grams per unit word ("EL", "Liter", "Prise"), or undefined when it is not a unit. */
+export const unitGrams = (unit: string) => UNITS[simplify(unit).split(' ')[0] ?? '']
+
+/** Grams of one piece of the named thing ("Zwiebel(n)"), or undefined. */
+export const pieceGrams = (name: string) => PIECES.find(([pattern]) => pattern.test(simplify(name)))?.[1]
+
+/** Grams for an amount with a unit ("2", "EL, gehäuft") of a named thing. Undefined when it cannot be told. */
+export function gramsFor(amount: number, unit: string, name: string): number | undefined {
+  if (!amount) return undefined
+  const piece = /^(stk|stueck|st)\b/.test(simplify(unit)) || !unit.trim()
+  const each = piece ? (pieceGrams(name) ?? (unit.trim() ? 100 : undefined)) : (unitGrams(unit) ?? pieceGrams(name))
+  return each === undefined ? undefined : Math.max(1, Math.round(amount * each))
+}

@@ -1,8 +1,9 @@
-import type { Department, Food, Recipe } from './types.ts'
+import type { Department, Food } from './types.ts'
 
 /**
- * Built in catalogue: everyday foods with typical values per 100 g, sorted by department.
- * Format per line: name; kcal; protein; carbs; fat. Ids are the slug of the name, so recipes can refer to them.
+ * Foods of earlier versions (hand made, before the BLS). Not searched any more, only kept so that recipes,
+ * list items and diary entries that still point at these ids keep their values.
+ * Format per line: name; kcal; protein; carbs; fat. Ids are the slug of the name.
  */
 const TABLE: Record<Department, string> = {
   'obst-gemuese': `Äpfel;52;0.3;14;0.2
@@ -146,7 +147,7 @@ Gemüsebrühe;5;0.2;0.5;0.2`,
 export const slug = (name: string) =>
   name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 
-export const CATALOG: Food[] = Object.entries(TABLE).flatMap(([department, lines]) =>
+export const LEGACY_FOODS: Food[] = Object.entries(TABLE).flatMap(([department, lines]) =>
   lines
     .split('\n')
     .filter(Boolean)
@@ -156,56 +157,5 @@ export const CATALOG: Food[] = Object.entries(TABLE).flatMap(([department, lines
     }),
 )
 
-const r = (id: string, name: string, servings: number, category: Recipe['category'], minutes: number, ingredients: [string, number][], steps: string[], extra: Partial<Recipe> = {}): Recipe => ({
-  id,
-  name,
-  servings,
-  category,
-  minutes,
-  ingredients: ingredients.map(([foodId, grams]) => ({ foodId, grams })),
-  steps,
-  ...extra,
-})
-
-/** A few recipes so the book is not empty on day one. Everyone can edit or delete them. */
-export const STARTER_RECIPES: Recipe[] = [
-  r('overnight-oats', 'Overnight Oats mit Beeren', 1, 'fruehstueck', 5, [['haferflocken', 60], ['skyr', 150], ['beeren-tk', 100], ['honig', 10]], [
-    'Haferflocken, Skyr und einen Schuss Wasser in ein Glas geben und verrühren.',
-    'Beeren darauf verteilen, mit Honig beträufeln.',
-    'Über Nacht in den Kühlschrank stellen.',
-  ]),
-  r('linsencurry', 'Rotes Linsencurry', 4, 'alltag', 30, [['rote-linsen', 250], ['kokosmilch', 400], ['zwiebeln', 150], ['gehackte-tomaten', 400], ['ingwer', 20], ['curry-pulver', 10], ['reis', 250]], [
-    'Zwiebel und Ingwer fein hacken und in etwas Öl anschwitzen.',
-    'Currypulver kurz mitrösten, dann Linsen, Tomaten und Kokosmilch dazugeben.',
-    'Etwa 20 Minuten köcheln lassen, bis die Linsen weich sind. Mit Salz abschmecken.',
-    'Währenddessen den Reis nach Packung kochen und zum Curry servieren.',
-  ]),
-  r('chili-sin-carne', 'Chili sin Carne', 8, 'prep', 45, [['kidneybohnen', 800], ['mais', 300], ['paprika', 400], ['zwiebeln', 300], ['passierte-tomaten', 1000], ['paprikapulver', 10], ['reis', 500]], [
-    'Zwiebeln und Paprika würfeln und in einem großen Topf anbraten.',
-    'Gewürze kurz mitrösten, passierte Tomaten, Bohnen und Mais dazugeben.',
-    '30 Minuten köcheln lassen und abschmecken.',
-    'In Portionsboxen füllen. Hält 4 Tage im Kühlschrank oder 3 Monate eingefroren.',
-  ], { freezable: true }),
-  r('fruehstuecksburrito', 'Frühstücksburrito', 2, 'fruehstueck', 15, [['weizentortillas', 120], ['eier', 240], ['kidneybohnen', 100], ['gouda', 40], ['paprika', 80]], [
-    'Eier verquirlen und in der Pfanne zu Rührei stocken lassen.',
-    'Tortillas kurz erwärmen, Rührei, Bohnen, Paprika und Käse darauf verteilen.',
-    'Einrollen und in der Pfanne von beiden Seiten kurz anbraten.',
-  ]),
-  r('pasta-pesto', 'Pasta mit Pesto und Tomaten', 2, 'alltag', 15, [['spaghetti', 200], ['pesto', 80], ['cherrytomaten', 200], ['parmesan', 30]], [
-    'Spaghetti in Salzwasser bissfest kochen.',
-    'Tomaten halbieren, mit Pesto unter die abgegossene Pasta mischen.',
-    'Mit Parmesan servieren.',
-  ]),
-  r('huehnerbowl', 'Hühner Reis Bowl', 4, 'prep', 35, [['huehnerbrust', 600], ['basmatireis', 300], ['brokkoli', 500], ['karotten', 200], ['sojasauce', 40]], [
-    'Reis nach Packung kochen.',
-    'Hühnerbrust in Streifen schneiden und scharf anbraten, mit Sojasauce ablöschen.',
-    'Brokkoli und Karotten 5 Minuten dämpfen.',
-    'Alles auf vier Boxen aufteilen. Hält 3 Tage im Kühlschrank.',
-  ]),
-  r('topfen-beeren', 'Topfen mit Beeren', 1, 'snack', 3, [['magertopfen', 200], ['beeren-tk', 100], ['walnuesse', 15]], ['Topfen glatt rühren, Beeren und gehackte Walnüsse darüber geben.']),
-  r('ofengemuese', 'Ofengemüse mit Feta', 2, 'alltag', 40, [['kartoffeln', 500], ['zucchini', 250], ['paprika', 200], ['rote-zwiebeln', 100], ['feta', 150], ['olivenoel', 20]], [
-    'Ofen auf 200 °C vorheizen.',
-    'Gemüse in Stücke schneiden, mit Öl, Salz und Paprikapulver mischen.',
-    'Auf dem Blech 30 Minuten rösten, Feta darüber bröseln und 5 Minuten weiter backen.',
-  ]),
-]
+/** Ids of the recipes earlier versions put into every new household. They are removed again (see the app store). */
+export const STARTER_RECIPE_IDS = ['overnight-oats', 'linsencurry', 'chili-sin-carne', 'fruehstuecksburrito', 'pasta-pesto', 'huehnerbowl', 'topfen-beeren', 'ofengemuese']

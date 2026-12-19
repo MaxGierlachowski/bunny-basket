@@ -1,15 +1,13 @@
 import { router } from 'expo-router'
-import { ActionSheetIOS, Alert, Platform } from 'react-native'
+import { dialog } from './dialog'
 
-/** Plus in the recipe book: new recipe, import, new Mahlzeit. */
+/** Plus in the recipe book: discover, import, new recipe, new Mahlzeit. */
 export function newMenu() {
-  const options = ['Neues Rezept', 'Rezept aus Link importieren', 'Neue Mahlzeit']
-  const go = (i: number) => {
-    if (i === 0) router.push('/recipe/edit')
-    if (i === 1) router.push('/recipe/import')
-    if (i === 2) router.push('/meal/edit')
-  }
-  if (Platform.OS === 'ios') ActionSheetIOS.showActionSheetWithOptions({ options: [...options, 'Abbrechen'], cancelButtonIndex: 3 }, go)
-  else Alert.alert('Hinzufügen', undefined, [...options.map((text, i) => ({ text, onPress: () => go(i) })), { text: 'Abbrechen', style: 'cancel' as const }])
+  dialog('Hinzufügen', undefined, [
+    { text: 'Rezepte entdecken', onPress: () => router.navigate({ pathname: '/rezepte', params: { tab: 'entdecken' } }) },
+    { text: 'Rezept aus Link importieren', onPress: () => router.push('/recipe/import') },
+    { text: 'Eigenes Rezept', onPress: () => router.push('/recipe/edit') },
+    { text: 'Neue Mahlzeit', onPress: () => router.push('/meal/edit') },
+    { text: 'Abbrechen', style: 'cancel' },
+  ])
 }
-

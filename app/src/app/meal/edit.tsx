@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { Alert, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { nutrientsOf, round } from '@shared/nutrition.ts'
 import type { Meal } from '@shared/types.ts'
+import { dialog } from '@/lib/dialog'
+import { EmojiPicker } from '@/components/EmojiPicker'
 import { IngredientEditor } from '@/components/IngredientEditor'
 import { Button, SheetHeader, TextField } from '@/components/ui'
 import { number } from '@/lib/format'
@@ -23,7 +25,7 @@ export default function EditMeal() {
     router.back()
   }
   const remove = () =>
-    Alert.alert('Mahlzeit löschen?', meal.name, [
+    dialog('Mahlzeit löschen?', meal.name, [
       { text: 'Abbrechen', style: 'cancel' },
       {
         text: 'Löschen',
@@ -42,6 +44,7 @@ export default function EditMeal() {
       </View>
       <ScrollView contentContainerClassName="gap-4 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <TextField label="Name" value={meal.name} onChangeText={(name) => setMeal({ ...meal, name })} placeholder="z.B. Frühstücksburrito" autoFocus={!existing} />
+        <EmojiPicker value={meal.emoji ?? 'burrito'} onChange={(emoji) => setMeal({ ...meal, emoji })} />
         <Text className="px-1 text-[13px] font-semibold text-ink-2">ZUTATEN FÜR EINE PORTION</Text>
         <IngredientEditor value={meal.ingredients} onChange={(ingredients) => setMeal({ ...meal, ingredients })} />
         <View className="flex-row justify-around rounded-card bg-surface p-4">

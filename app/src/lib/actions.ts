@@ -1,6 +1,7 @@
 import { routeFromTrip } from '@shared/aisles.ts'
-import { matchFood, parseIngredient } from '@shared/ingredients.ts'
-import { nutrientsOf, perPortion, round, scale } from '@shared/nutrition.ts'
+import { blsFood, shortName } from '@shared/foods.ts'
+import { matchFood, type ImportItem, type ImportedRecipe } from '@shared/ingredients.ts'
+import { nutrientsOf, recipePortion, round, scale } from '@shared/nutrition.ts'
 import { slug } from '@shared/catalog.ts'
 import { planToList as sharedPlanToList } from '@shared/shopping.ts'
 import type { Department, Food, ListItem, LogEntry, Meal, MealSlot, Nutrients, PlanEntry, Recipe } from '@shared/types.ts'
@@ -77,10 +78,10 @@ function log(entry: Omit<LogEntry, 'id' | 'personId'>) {
 }
 
 export const logFood = (food: Food, grams: number, slot: MealSlot, day = today()) =>
-  log({ ...scale(food.per100, grams / 100), name: food.name, slot, day, source: 'produkt', refId: food.id, amount: grams })
+  log({ ...scale(food.per100, grams / 100), name: shortName(food), slot, day, source: 'produkt', refId: food.id, amount: grams })
 
 export const logRecipe = (recipe: Recipe, foods: Map<string, Food>, portions: number, slot: MealSlot, day = today()) =>
-  log({ ...scale(perPortion(recipe.ingredients, recipe.servings, foods), portions), name: recipe.name, slot, day, source: 'rezept', refId: recipe.id, amount: portions })
+  log({ ...scale(recipePortion(recipe, foods), portions), name: recipe.name, slot, day, source: 'rezept', refId: recipe.id, amount: portions })
 
 export const logMeal = (meal: Meal, foods: Map<string, Food>, portions: number, slot: MealSlot, day = today()) =>
   log({ ...scale(nutrientsOf(meal.ingredients, foods), portions), name: meal.name, slot, day, source: 'mahlzeit', refId: meal.id, amount: portions })
@@ -94,21 +95,44 @@ export function undoLog(id: string) {
 
 // Recipes
 
-/** Turns ingredient lines ("200 g Mehl") into catalogue foods; unknown ones become own foods without values. */
-export function ingredientsFromLines(lines: string[], foods: Map<string, Food>) {
+/**
+ * Imported ingredient lines to foods: the BLS key Chefkoch gives, else the best name match (own foods first).
+ * Unknown ones become own foods without values; the recipe then uses the nutrients the source states.
+ */
+export function ingredientsFromItems(items: ImportItem[], foods: Map<string, Food>) {
   const own: Food[] = []
-  const ingredients = lines.flatMap((line) => {
-    const { grams, name } = parseIngredient(line)
-    if (!name) return []
-    let food = matchFood(name, foods.values())
+  const known = alive(state().food)
+  const ingredients = items.flatMap((item) => {
+    if (!item.name) return []
+    let food = (item.bls && blsFood(`bls:${item.bls}`)) || matchFood(item.name, known)
     if (!food) {
-      food = { id: `own-${slug(name)}`, name: name.replace(/^\w/, (ch) => ch.toUpperCase()), department: 'sonstiges', per100: { kcal: 0, protein: 0, carbs: 0, fat: 0 } }
-      own.push(food)
+      const id = `own-${slug(item.name)}`
+      food = foods.get(id) ?? { id, name: item.name.replace(/^\w/, (ch) => ch.toUpperCase()), source: 'own', department: 'sonstiges', per100: { kcal: 0, protein: 0, carbs: 0, fat: 0 } }
+      if (!foods.has(id)) own.push(food)
     }
-    return [{ foodId: food.id, grams: grams ?? 100 }]
+    return [{ foodId: food.id, grams: item.grams ?? 100, text: item.text }]
   })
   if (own.length) state().putMany('food', own)
   return ingredients
+}
+
+/** Saves an imported recipe (link or Chefkoch) into the book. Returns its id. */
+export function saveImported(draft: ImportedRecipe, foods: Map<string, Food>) {
+  const id = newId()
+  saveRecipe({
+    id,
+    name: draft.name,
+    servings: draft.servings,
+    minutes: draft.minutes,
+    image: draft.image,
+    source: draft.source,
+    nutrition: draft.nutrition,
+    rating: draft.rating,
+    category: 'alltag',
+    ingredients: ingredientsFromItems(draft.items, foods),
+    steps: draft.steps,
+  })
+  return id
 }
 
 export function saveRecipe(recipe: Recipe) {
@@ -121,5 +145,5 @@ export function markCooked(recipe: Recipe) {
 
 /** Keeps a scanned or searched product so recipes, Mahlzeiten and the diary can use it. */
 export function rememberFood(food: Food) {
-  if (!state().food[food.id]) state().put('food', food)
+  if (food.source !== 'bls' && !state().food[food.id]) state().put('food', food)
 }

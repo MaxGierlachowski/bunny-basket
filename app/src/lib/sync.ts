@@ -1,7 +1,8 @@
 import { AppState as RNAppState } from 'react-native'
 import { create } from 'zustand'
 import type { SyncResponse } from '@shared/sync.ts'
-import { localChanges, seedStarterRecipes, useApp } from '@/store'
+import { localChanges, removeStarterRecipes, useApp } from '@/store'
+import { today } from './days'
 import { ApiError, api } from './api'
 
 /**
@@ -35,7 +36,7 @@ async function syncOnce() {
       applying = false
       cursor = data.cursor
     }
-    if (!state.sync.lastSyncedAt) seedStarterRecipes()
+    removeStarterRecipes(today())
     useSyncStatus.setState({ status: 'idle' })
     return true
   } catch (e) {
