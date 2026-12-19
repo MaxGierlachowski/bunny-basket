@@ -1,13 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
-import { nutrientsOf, perPortion } from '@shared/nutrition.ts'
+import { nutrientsOf, recipePortion } from '@shared/nutrition.ts'
 import type { Food, LogEntry, MealSlot } from '@shared/types.ts'
 import { Emoji } from '@/components/Emoji'
+import { FoodRow } from '@/components/FoodRow'
 import { Button, Group, ListRow, SearchField, SectionHeader, Segmented, Sheet } from '@/components/ui'
-import { foodEmoji, recipeEmoji } from '@/data/art'
+import { recipeEmoji } from '@/data/art'
 import type { EmojiName } from '@/data/emoji'
-import { api } from '@/lib/api'
+import { useFoodSearch } from '@/lib/foodSearch'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { kcal } from '@/lib/format'
 import { logMeal, rememberFood } from '@/lib/actions'
@@ -18,14 +19,13 @@ export default function LogSheet() {
   const params = useLocalSearchParams<{ slot?: MealSlot }>()
   const [slot, setSlot] = useState<MealSlot>(params.slot ?? slotNow())
   const [query, setQuery] = useState('')
-  const [online, setOnline] = useState<Food[]>([])
-  const [searching, setSearching] = useState(false)
   const foods = useFoods()
   const recipes = useRecipes()
   const meals = useRows('meal')
   const log = useRows('log')
   const q = query.trim().toLowerCase()
   const [recipesOnly, setRecipesOnly] = useState(false)
+  const search = useFoodSearch(recipesOnly ? '' : query)
 
   const recent = useMemo(() => {
     const seen = new Set<string>()
@@ -41,14 +41,13 @@ export default function LogSheet() {
   }, [log])
 
   const results = useMemo(() => {
-    if (recipesOnly && !q) return { recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)), meals: [], foods: [] }
+    if (recipesOnly && !q) return { recipes: [...recipes.values()].sort((a, b) => a.name.localeCompare(b.name)), meals: [] }
     if (!q) return null
     return {
       recipes: [...recipes.values()].filter((r) => r.name.toLowerCase().includes(q)).slice(0, 5),
       meals: meals.filter((m) => m.name.toLowerCase().includes(q)).slice(0, 5),
-      foods: [...foods.values()].filter((f) => f.name.toLowerCase().includes(q)).slice(0, 12),
     }
-  }, [q, recipesOnly, recipes, meals, foods])
+  }, [q, recipesOnly, recipes, meals])
 
   const openFood = (food: Food) => {
     rememberFood(food)
@@ -59,17 +58,6 @@ export default function LogSheet() {
   const again = (entry: LogEntry) => {
     if (entry.source === 'produkt' && entry.refId) router.push({ pathname: '/log/food', params: { id: entry.refId, slot, grams: String(entry.amount ?? 100) } })
     else if (entry.refId) openRecipe(entry.refId, entry.source === 'mahlzeit' ? 'mahlzeit' : 'rezept')
-  }
-
-  const searchOnline = async () => {
-    setSearching(true)
-    try {
-      setOnline(await api<Food[]>(`/api/products/search?q=${encodeURIComponent(q)}`))
-    } catch {
-      setOnline([])
-    } finally {
-      setSearching(false)
-    }
   }
 
   const ACTIONS: { emoji: EmojiName; label: string; go: () => void }[] = [
@@ -92,7 +80,7 @@ export default function LogSheet() {
           {results.recipes.length ? (
             <Group>
               {results.recipes.map((r) => (
-                <ListRow key={r.id} left={<Emoji name={recipeEmoji(r)} size={28} />} title={r.name} sub={`Rezept · ${kcal(perPortion(r.ingredients, r.servings, foods).kcal)} pro Portion`} onPress={() => openRecipe(r.id, 'rezept')} />
+                <ListRow key={r.id} left={<Emoji name={recipeEmoji(r)} size={28} />} title={r.name} sub={`Rezept · ${kcal(recipePortion(r, foods).kcal)} pro Portion`} onPress={() => openRecipe(r.id, 'rezept')} />
               ))}
             </Group>
           ) : null}
@@ -103,15 +91,16 @@ export default function LogSheet() {
               ))}
             </Group>
           ) : null}
-          {results.foods.length || online.length ? (
-          <Group>
-            {[...results.foods, ...online].map((f) => (
-              <ListRow key={f.id} left={<Emoji name={foodEmoji(f)} size={28} />} title={f.name} sub={`Produkt · ${kcal(f.per100.kcal)} pro 100 g`} onPress={() => openFood(f)} />
-            ))}
-          </Group>
+          {search.foods.length ? (
+            <Group>
+              {search.foods.map((f) => (
+                <FoodRow key={f.id} food={f} onPress={() => openFood(f)} />
+              ))}
+            </Group>
           ) : null}
+          {search.loading ? <Text className="px-1 text-[13px] text-ink-2">Suche auch Markenprodukte …</Text> : null}
           {recipesOnly && !q ? <Button label="Zurück" variant="plain" small onPress={() => setRecipesOnly(false)} /> : null}
-          {q.length >= 3 && !online.length ? <Button label="In der Produktdatenbank suchen" variant="soft" small loading={searching} onPress={searchOnline} /> : null}
+          {q ? <Button label="Eigenes Produkt anlegen" variant="soft" small onPress={() => router.push({ pathname: '/food/new', params: { name: query.trim(), mode: 'log', slot } })} /> : null}
         </>
       ) : (
         <>

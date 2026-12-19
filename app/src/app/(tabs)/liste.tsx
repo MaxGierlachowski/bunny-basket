@@ -1,15 +1,18 @@
 import { router } from 'expo-router'
 import { Ellipsis, Share as ShareIcon } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
-import { Alert, Share, Text, useWindowDimensions, View } from 'react-native'
+import { Share, Text, useWindowDimensions, View } from 'react-native'
+import { shortName } from '@shared/foods.ts'
 import { STORES, sortByRoute, type StoreId } from '@shared/aisles.ts'
-import type { Department, ListItem } from '@shared/types.ts'
+import type { Department, Food, ListItem } from '@shared/types.ts'
 import { Emoji } from '@/components/Emoji'
 import { ItemTile, type TileState } from '@/components/ItemTile'
 import { QuickBar } from '@/components/QuickBar'
 import { Button, EmptyState, IconButton, Screen, SearchField, SectionHeader } from '@/components/ui'
 import { departmentEmoji } from '@/data/art'
-import { addToList, toggleItem } from '@/lib/actions'
+import { addToList, rememberFood, toggleItem } from '@/lib/actions'
+import { dialog } from '@/lib/dialog'
+import { useFoodSearch } from '@/lib/foodSearch'
 import { departmentNames, grams } from '@/lib/format'
 import { alive, useApp, useFoods, useHousehold, useRows } from '@/store'
 
@@ -38,18 +41,20 @@ export default function List() {
   }, [items, route])
 
   const q = query.trim().toLowerCase()
-  const results = useMemo(() => (q ? [...foods.values()].filter((f) => f.name.toLowerCase().includes(q)).slice(0, 16) : []), [q, foods])
+  const search = useFoodSearch(query, 11)
+  const results = search.foods
   const staples = STAPLES.map((id) => foods.get(id)).filter((f) => f && !open.some((i) => i.id === f.id)).slice(0, 8)
 
   const stateOf = (item: ListItem): TileState => (item.done ? 'cart' : item.recipe ? 'recipe' : item.addedBy && userId && item.addedBy !== userId ? 'partner' : 'open')
 
-  const add = (food: { id?: string; name: string; department: Department }) => {
-    addToList([{ foodId: food.id, name: food.name, department: food.department }])
+  const add = (food: { id?: string; name: string; department: Department; source?: Food['source'] }) => {
+    if (food.id) rememberFood(food as Food)
+    addToList([{ foodId: food.id, name: food.id ? shortName(food) : food.name, department: food.department }])
     setQuery('')
   }
 
   const more = () =>
-    Alert.alert('Liste', undefined, [
+    dialog('Liste', undefined, [
       { text: `Supermarkt: ${store.name}`, onPress: () => router.push('/settings/store') },
       { text: 'Erledigte entfernen', onPress: () => inCart.forEach((i) => useApp.getState().remove('list', i.id)) },
       {
@@ -73,16 +78,16 @@ export default function List() {
         </>
       }
       footer={<QuickBar progress={inCart.length ? { done: inCart.length, total: items.length } : undefined} />}
+      sticky={<SearchField value={query} onChangeText={setQuery} placeholder="Was brauchst du?" onSubmit={() => q && add(results[0] ?? { name: query.trim(), department: 'sonstiges' })} />}
     >
-      <SearchField value={query} onChangeText={setQuery} placeholder="Was brauchst du?" onSubmit={() => q && add(results[0] ?? { name: query.trim(), department: 'sonstiges' })} />
 
       {q ? (
         <View className="flex-row flex-wrap gap-2">
           {results.map((food) => {
             const onList = open.find((i) => i.id === food.id)
-            return <ItemTile key={food.id} name={food.name} department={food.department} size={tile} state={onList ? 'open' : 'catalog'} onPress={() => add(food)} />
+            return <ItemTile key={food.id} name={shortName(food)} qty={food.brand} department={food.department} size={tile} state={onList ? 'open' : 'catalog'} onPress={() => add(food)} />
           })}
-          {!results.some((f) => f.name.toLowerCase() === q) ? <ItemTile name={query.trim()} department="sonstiges" qty="Eigenes" size={tile} state="catalog" onPress={() => add({ name: query.trim(), department: 'sonstiges' })} /> : null}
+          {!results.some((f) => shortName(f).toLowerCase() === q) ? <ItemTile name={query.trim()} department="sonstiges" qty="Eigenes" size={tile} state="catalog" onPress={() => add({ name: query.trim(), department: 'sonstiges' })} /> : null}
         </View>
       ) : null}
 

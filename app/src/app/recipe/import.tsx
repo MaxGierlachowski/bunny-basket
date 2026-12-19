@@ -5,10 +5,9 @@ import { Text, View } from 'react-native'
 import { Bunny } from '@/components/Bunny'
 import { Button, Card, Group, ListRow, Sheet, SheetHeader, TextField } from '@/components/ui'
 import { api, errorText } from '@/lib/api'
-import { ingredientsFromLines, saveRecipe } from '@/lib/actions'
-import { newId, useFoods } from '@/store'
-
-type Imported = { name: string; servings: number; minutes?: number; image?: string; source: string; ingredients: string[]; steps: string[] }
+import type { ImportedRecipe } from '@shared/ingredients.ts'
+import { saveImported } from '@/lib/actions'
+import { useFoods } from '@/store'
 
 /** Rezept aus Link: the server reads the recipe on the page, the person checks it before saving. */
 export default function ImportRecipe() {
@@ -16,7 +15,7 @@ export default function ImportRecipe() {
   const [url, setUrl] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [draft, setDraft] = useState<Imported | null>(null)
+  const [draft, setDraft] = useState<ImportedRecipe | null>(null)
 
   // A link on the clipboard is probably what they want to import.
   useEffect(() => {
@@ -31,7 +30,7 @@ export default function ImportRecipe() {
     setBusy(true)
     setError('')
     try {
-      setDraft(await api<Imported>('/api/recipes/import', { method: 'POST', body: { url: url.trim() } }))
+      setDraft(await api<ImportedRecipe>('/api/recipes/import', { method: 'POST', body: { url: url.trim() } }))
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -41,8 +40,7 @@ export default function ImportRecipe() {
 
   const save = () => {
     if (!draft) return
-    const id = newId()
-    saveRecipe({ id, name: draft.name, servings: draft.servings, minutes: draft.minutes, source: draft.source, category: 'alltag', ingredients: ingredientsFromLines(draft.ingredients, foods), steps: draft.steps })
+    const id = saveImported(draft, foods)
     router.replace({ pathname: '/recipe/edit', params: { id } })
   }
 
@@ -67,13 +65,13 @@ export default function ImportRecipe() {
               {draft.servings} Portionen{draft.minutes ? ` · ${draft.minutes} Min` : ''} · {new URL(draft.source).hostname}
             </Text>
           </Card>
-          <Text className="px-1 text-[15px] font-semibold text-ink">{draft.ingredients.length} Zutaten</Text>
+          <Text className="px-1 text-[15px] font-semibold text-ink">{draft.items.length} Zutaten</Text>
           <Group>
-            {draft.ingredients.map((line, i) => (
-              <ListRow key={i} title={line} />
+            {draft.items.map((item, i) => (
+              <ListRow key={i} title={item.text} value={item.grams ? `${item.grams} g` : undefined} />
             ))}
           </Group>
-          <Text className="px-1 text-[13px] text-ink-2">Zutaten werden mit dem Katalog verknüpft. Was fehlt, kannst du im nächsten Schritt ergänzen.</Text>
+          <Text className="px-1 text-[13px] text-ink-2">Zutaten werden mit der Lebensmitteldatenbank verknüpft. Was fehlt, kannst du im nächsten Schritt ergänzen.</Text>
           <Button label="Übernehmen und prüfen" onPress={save} />
         </>
       )}

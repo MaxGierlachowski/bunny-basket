@@ -11,7 +11,7 @@ import { Bunny, type BunnyPose } from './Bunny'
 /** Large title header (NavHeader in the design): small caps subtitle, big title, round buttons on the right. */
 export function Header({ subtitle, title, trailing }: { subtitle?: string; title: string; trailing?: ReactNode }) {
   return (
-    <View className="flex-row items-end justify-between gap-3 pb-2">
+    <View className="flex-row items-end justify-between gap-3">
       <View className="flex-1">
         {subtitle ? <Text className="text-[13px] font-semibold uppercase tracking-wide text-ink-2">{subtitle}</Text> : null}
         <Text accessibilityRole="header" className="text-[34px] font-bold tracking-tight text-ink" numberOfLines={1}>
@@ -23,13 +23,19 @@ export function Header({ subtitle, title, trailing }: { subtitle?: string; title
   )
 }
 
-/** A tab screen: header, scrolling content, room for the QuickBar at the bottom. */
-export function Screen({ subtitle, title, trailing, children, footer }: { subtitle?: string; title: string; trailing?: ReactNode; children: ReactNode; footer?: ReactNode }) {
+/**
+ * A tab screen: the header (and what goes under it, like a week switch) stays on top, the content scrolls
+ * underneath. Room for the QuickBar at the bottom.
+ */
+export function Screen({ subtitle, title, trailing, sticky, children, footer }: { subtitle?: string; title: string; trailing?: ReactNode; sticky?: ReactNode; children: ReactNode; footer?: ReactNode }) {
   const insets = useSafeAreaInsets()
   return (
     <View className="flex-1 bg-ground">
-      <ScrollView contentContainerClassName="gap-3 px-4" contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: footer ? 96 : 32 }} keyboardShouldPersistTaps="handled">
+      <View className="z-10 gap-2 border-b border-line bg-ground px-4 pb-2" style={{ paddingTop: insets.top + 8 }}>
         <Header subtitle={subtitle} title={title} trailing={trailing} />
+        {sticky}
+      </View>
+      <ScrollView contentContainerClassName="gap-3 px-4 pt-3" contentContainerStyle={{ paddingBottom: footer ? 96 : 32 }} keyboardShouldPersistTaps="handled">
         {children}
       </ScrollView>
       {footer}
@@ -272,7 +278,7 @@ export function Sheet({ children, scroll = true }: { children: ReactNode; scroll
   const insets = useSafeAreaInsets()
   if (!scroll) return <View className="flex-1 bg-ground px-4 pt-2" style={{ paddingBottom: insets.bottom + 12 }}>{children}</View>
   return (
-    <ScrollView className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+    <ScrollView nestedScrollEnabled className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
       {children}
     </ScrollView>
   )
@@ -288,7 +294,9 @@ export function Page({ title, children }: { title: string; children: ReactNode }
         <ChevronLeft size={26} color={c.primary} />
         <Text className="text-[17px] text-primary">Zurück</Text>
       </Pressable>
-      <Header title={title} />
+      <View className="pb-2">
+        <Header title={title} />
+      </View>
       {children}
     </ScrollView>
   )

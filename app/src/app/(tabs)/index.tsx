@@ -1,17 +1,17 @@
 import { router, useFocusEffect } from 'expo-router'
 import { Activity, Trash2 } from 'lucide-react-native'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Alert, Pressable, Text, View } from 'react-native'
-import { add, macroGrams, perPortion, zero } from '@shared/nutrition.ts'
+import { useCallback, useEffect, useState } from 'react'
+import { Pressable, Text, View } from 'react-native'
+import { add, macroGrams, recipePortion, zero } from '@shared/nutrition.ts'
 import type { LogEntry, PlanEntry } from '@shared/types.ts'
 import { Bunny } from '@/components/Bunny'
 import { CalorieRing, MacroBar } from '@/components/CalorieRing'
+import { DiscoverSlider } from '@/components/Discover'
 import { DishTile, Overline } from '@/components/Dish'
-import { Emoji } from '@/components/Emoji'
-import { recipeEmoji } from '@/data/art'
 import { QuickBar } from '@/components/QuickBar'
 import { Button, Card, Group, ListRow, Screen, SectionHeader } from '@/components/ui'
-import { logRecipe, planRecipe, undoLog } from '@/lib/actions'
+import { logRecipe, undoLog } from '@/lib/actions'
+import { dialog } from '@/lib/dialog'
 import { useDisplayName } from '@/lib/auth'
 import { longDate, SLOTS, slotNames, slotNow, today } from '@/lib/days'
 import { kcal, number } from '@/lib/format'
@@ -46,7 +46,7 @@ export default function Today() {
   const planned = plan.filter((p) => !log.some((e) => e.refId === p.recipeId && e.slot === p.slot))
   const plannedKcal = planned.reduce((sum, p) => {
     const recipe = recipes.get(p.recipeId)
-    return recipe ? sum + perPortion(recipe.ingredients, recipe.servings, foods).kcal : sum
+    return recipe ? sum + recipePortion(recipe, foods).kcal : sum
   }, 0)
 
   // A small bunny moment once a day when the goal is (about) reached.
@@ -114,7 +114,6 @@ export default function Today() {
           <PlannedMeal key={entry.id} entry={entry} logged={log.find((e) => e.refId === entry.recipeId && e.slot === entry.slot)} />
         ))}
 
-      {plan.length === 0 ? <Suggestions day={day} /> : null}
 
       {log.length ? (
         <>
@@ -127,7 +126,7 @@ export default function Today() {
                 sub={`${slotNames[entry.slot]} · ${SOURCE[entry.source]}`}
                 value={kcal(entry.kcal)}
                 onLongPress={() =>
-                  Alert.alert(entry.name, 'Eintrag löschen?', [
+                  dialog(entry.name, 'Eintrag löschen?', [
                     { text: 'Abbrechen', style: 'cancel' },
                     { text: 'Löschen', style: 'destructive', onPress: () => undoLog(entry.id) },
                   ])
@@ -142,6 +141,8 @@ export default function Today() {
           </Group>
         </>
       ) : null}
+
+      <DiscoverSlider />
     </Screen>
   )
 }
@@ -150,7 +151,7 @@ function PlannedMeal({ entry, logged }: { entry: PlanEntry; logged?: LogEntry })
   const foods = useFoods()
   const recipe = useRecipes().get(entry.recipeId)
   if (!recipe) return null
-  const portion = perPortion(recipe.ingredients, recipe.servings, foods)
+  const portion = recipePortion(recipe, foods)
   return (
     <Card className="flex-row gap-4" onPress={() => router.push(`/recipe/${recipe.id}`)}>
       <DishTile recipe={recipe} />
@@ -174,36 +175,5 @@ function PlannedMeal({ entry, logged }: { entry: PlanEntry; logged?: LogEntry })
         )}
       </View>
     </Card>
-  )
-}
-
-/** Nothing planned today: three ideas from the book, the ones not cooked for the longest first. */
-function Suggestions({ day }: { day: string }) {
-  const recipes = useRecipes()
-  const ideas = useMemo(
-    () =>
-      [...recipes.values()]
-        .filter((r) => r.category !== 'fruehstueck')
-        .sort((a, b) => Number(!!b.favorite) - Number(!!a.favorite) || (a.cookedAt ?? '').localeCompare(b.cookedAt ?? ''))
-        .slice(0, 3),
-    [recipes],
-  )
-  if (!ideas.length) return null
-  return (
-    <>
-      <SectionHeader title="Was kochen wir heute?" action={{ label: 'Planen', onPress: () => router.navigate('/plan') }} />
-      <Group>
-        {ideas.map((recipe) => (
-          <ListRow
-            key={recipe.id}
-            left={<Emoji name={recipeEmoji(recipe)} size={28} />}
-            title={recipe.name}
-            sub={recipe.minutes ? `${recipe.minutes} Min` : undefined}
-            onPress={() => router.push(`/recipe/${recipe.id}`)}
-            right={<Button label="Heute Abend" small variant="soft" onPress={() => planRecipe(recipe.id, day, 'abend', 2)} />}
-          />
-        ))}
-      </Group>
-    </>
   )
 }

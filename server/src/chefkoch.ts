@@ -47,8 +47,10 @@ export function itemOf(i: any): ImportItem {
   const unit = String(i.unit ?? '').trim()
   const name = String(i.name ?? '').trim()
   const usage = String(i.usageInfo ?? '').trim()
-  const text = [amount ? String(amount).replace('.', ',') : '', unit, name + usage].filter(Boolean).join(' ')
-  const grams = amount ? gramsFor(amount, unit, name) : UNKNOWN_AMOUNT
+  const text = [amount ? String(amount).replace('.', ',') : '', unit, usage.startsWith(',') || !usage ? name + usage : `${name} ${usage}`].filter(Boolean).join(' ')
+  // "1 Pck. Spätzle (400 g)": the pack size says it better than any guess
+  const pack = /\((\d+(?:[.,]\d+)?)\s*(g|ml)\)/.exec(usage)
+  const grams = !amount ? UNKNOWN_AMOUNT : pack ? amount * Number(pack[1].replace(',', '.')) : gramsFor(amount, unit, name)
   return { text, name, ...(grams !== undefined && { grams }), ...(i.blsKey && { bls: String(i.blsKey) }) }
 }
 
