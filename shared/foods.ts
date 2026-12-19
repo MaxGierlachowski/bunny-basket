@@ -80,12 +80,17 @@ const SYNONYMS: Record<string, string> = {
   haehnchenbrustfilets: 'haehnchen brust', huehnerbrustfilet: 'haehnchen brust', zwiebel: 'speisezwiebel', zwiebeln: 'speisezwiebel',
   milch: 'vollmilch frisch', schinken: 'schwein kochschinken', mehl: 'weizen mehl', zucker: 'zucker weiss', salz: 'speisesalz', paprika: 'gemuesepaprika rot',
   moehre: 'karotte moehre', moehren: 'karotte moehre', pfeffer: 'pfeffer schwarz', oel: 'rapsoel', sahne: 'schlagsahne', creme: 'sauerrahm', haehnchenbrust: 'haehnchen brustfilet',
+  pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnuesse: 'walnuss', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel', haselnuesse: 'haselnuss',
 }
 
 /** Name of the food shown in lists: "Kaffee (Getränk) mit Milch" stays, but "Feta mind. 45 % Fett i. Tr." becomes "Feta". */
-export function shortName(food: Pick<Food, 'name' | 'source'>) {
+export function shortName(food: Pick<Food, 'name' | 'source'>, plain = false) {
   if (food.source !== 'bls') return food.name
-  return food.name.replace(/\s+mind\..*$/, '').replace(/,\s*(roh|frisch)$/, '').replace(/\s+roh$/, '').trim()
+  // plain (shopping list): also without fat levels, "Gouda 48 % Fett i. Tr." becomes "Gouda"
+  return food.name
+    .replace(plain ? /\s+(mind\.|<|\d+(,\d+)?\s*%).*$/ : /\s+mind\..*$/, '')
+    .replace(/\s+i\. Tr\.$/, '')
+    .replace(/,\s*$/, '').replace(/,\s*(roh|frisch)$/, '').replace(/\s+roh$/, '').trim()
 }
 
 const STEMS = /(innen|chen|en|er|n|e|s)$/
@@ -139,7 +144,7 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
     if (seen.has(food.id)) continue
     seen.add(food.id)
     // The BLS words for a synonym ("Topfen" for "Speisequark") count a bit more than the words as typed.
-    const score = Math.max(...variants.map((words, i) => scoreFood(food, words) + (i ? 15 : 0)))
+    const score = Math.max(...variants.map((words, i) => scoreFood(food, words) && scoreFood(food, words) + (i ? 15 : 0)))
     if (score > 0) scored.push({ food, score })
   }
   return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.food)
@@ -147,7 +152,8 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
 
 /** The single best food for an ingredient name from a recipe ("Zwiebel(n), rote"), or undefined. */
 export function bestFood(name: string, own: Iterable<Food> = []) {
-  const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ')
+  // "Salz und Pfeffer" is the salt: the first of two things is the one that weighs
+  const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ').split(/\s+(?:und|oder)\s+/)[0]
   return searchFoods(cleaned, own, 1)[0] ?? searchFoods(cleaned.split(/[,/]/)[0], own, 1)[0]
 }
 

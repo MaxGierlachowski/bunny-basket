@@ -13,6 +13,8 @@ type Settings = {
   appearance: Appearance
   bunnyMoments: BunnyMoments
   nudges: boolean
+  /** Local notifications: cook or prep today, shopping, the week on Sunday. */
+  reminders: boolean
   health: boolean
   /** Day the "Ziel erreicht" moment was last shown. */
   goalShown: string
@@ -27,6 +29,7 @@ export const useSettings = create<Settings>()(
       appearance: 'system',
       bunnyMoments: 'leise',
       nudges: true,
+      reminders: true,
       health: false,
       goalShown: '',
       ai: { connected: false },
@@ -48,6 +51,6 @@ export async function saveAiKey(key: string | null) {
 export async function aiSettings(): Promise<AiSettings | null> {
   const key = await SecureStore.getItemAsync(KEY)
   if (!key) return null
-  const { model, baseUrl } = useSettings.getState().ai
-  return { key, model: model || undefined, baseUrl: baseUrl || undefined }
+  const { provider, model, baseUrl } = useSettings.getState().ai
+  return { key, provider, model: model || undefined, baseUrl: baseUrl || undefined }
 }

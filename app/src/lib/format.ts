@@ -29,3 +29,10 @@ export const departmentNames: Record<Department, string> = {
   aktion: 'Aktionsware',
   sonstiges: 'Sonstiges',
 }
+
+/** "pro 100 g" or "pro 100 ml" for a food. */
+export const per100Label = (food: { unit?: 'ml' }) => `pro 100 ${food.unit ?? 'g'}`
+
+/** Line under a food in lists: brand, pack size and kcal. */
+export const foodMeta = (food: { brand?: string; quantity?: string; unit?: 'ml'; per100: { kcal: number } }) =>
+  [food.brand, food.quantity, `${kcal(food.per100.kcal)} ${per100Label(food)}`].filter(Boolean).join(' · ')

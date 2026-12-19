@@ -33,6 +33,8 @@ test('maps Open Food Facts products to foods', () => {
 test('Chefkoch ingredients get grams, unknown amounts stay small', () => {
   assert.deepEqual(itemOf({ amount: 1, unit: 'Liter', name: 'Milch', blsKey: 'M111300' }), { text: '1 Liter Milch', name: 'Milch', grams: 1000, bls: 'M111300' })
   assert.equal(itemOf({ amount: 0, unit: '', name: 'Salz' }).grams, 5)
+  assert.equal(itemOf({ amount: 1, unit: 'Pck.', name: 'Eierspätzle', usageInfo: '(400 g)' }).grams, 400)
+  assert.equal(itemOf({ amount: 3, unit: 'EL', name: 'Gouda', usageInfo: ', gerieben' }).text, '3 EL Gouda, gerieben')
   assert.equal(itemOf({ amount: 2, unit: 'Prise(n)', name: 'Salz' }).grams, 1)
   assert.deepEqual(stepsOf('Erst schneiden.\n\nDann  kochen.'), ['Erst schneiden.', 'Dann kochen.'])
 })

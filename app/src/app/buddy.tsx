@@ -86,7 +86,7 @@ export default function Buddy() {
       <View className="px-4 pt-2">
         <SheetHeader title="Buddy" left={{ label: 'Schließen', onPress: router.back }} right={turns.length ? { label: 'Neu', onPress: () => useChat.setState({ turns: [] }) } : undefined} />
       </View>
-      <ScrollView ref={scroll} className="flex-1" contentContainerClassName="gap-3 px-4 py-3" onContentSizeChange={() => scroll.current?.scrollToEnd()} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scroll} nestedScrollEnabled className="flex-1" contentContainerClassName="gap-3 px-4 py-3" onContentSizeChange={() => scroll.current?.scrollToEnd()} keyboardShouldPersistTaps="handled">
         {!turns.length ? (
           <View className="items-center gap-3 py-6">
             <Bunny pose="buddy" size={130} />

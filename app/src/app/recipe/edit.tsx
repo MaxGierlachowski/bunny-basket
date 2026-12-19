@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Recipe } from '@shared/types.ts'
+import { EmojiPicker } from '@/components/EmojiPicker'
 import { IngredientEditor } from '@/components/IngredientEditor'
 import { Segmented, SheetHeader, Stepper, TextField } from '@/components/ui'
 import { saveRecipe } from '@/lib/actions'
@@ -33,6 +34,12 @@ export default function EditRecipe() {
       </View>
       <ScrollView contentContainerClassName="gap-4 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
         <TextField label="Name" value={recipe.name} onChangeText={(name) => set({ name })} placeholder="z.B. Kaiserschmarrn" autoFocus={!existing} />
+        {!recipe.image ? (
+          <>
+            <Text className="px-1 text-[13px] font-semibold text-ink-2">Bild</Text>
+            <EmojiPicker value={recipe.emoji} onChange={(emoji) => set({ emoji })} />
+          </>
+        ) : null}
         <Segmented
           options={[
             { value: 'alltag', label: 'Alltag' },
