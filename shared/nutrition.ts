@@ -1,4 +1,4 @@
-import type { Food, Ingredient, Macros, Nutrients, Profile } from './types.ts'
+import type { Food, Ingredient, Macros, Nutrients, Profile, Recipe } from './types.ts'
 
 export const zero: Nutrients = { kcal: 0, protein: 0, carbs: 0, fat: 0 }
 
@@ -25,6 +25,16 @@ export function nutrientsOf(ingredients: Ingredient[], foods: Map<string, Food>)
 /** Nutrients of one portion of a recipe that makes `servings` portions. */
 export function perPortion(ingredients: Ingredient[], servings: number, foods: Map<string, Food>): Nutrients {
   return scale(nutrientsOf(ingredients, foods), 1 / Math.max(servings, 1))
+}
+
+/**
+ * One portion of a recipe. Uses the ingredients when every one of them is known with values,
+ * otherwise what the recipe source says (Chefkoch), otherwise the sum of what is known.
+ */
+export function recipePortion(recipe: Pick<Recipe, 'ingredients' | 'servings' | 'nutrition'>, foods: Map<string, Food>): Nutrients {
+  const complete = recipe.ingredients.length > 0 && recipe.ingredients.every((i) => (foods.get(i.foodId)?.per100.kcal ?? 0) > 0 || i.grams <= 5)
+  if (!complete && recipe.nutrition) return recipe.nutrition
+  return perPortion(recipe.ingredients, recipe.servings, foods)
 }
 
 const ACTIVITY = { wenig: 1.2, leicht: 1.375, mittel: 1.55, sehr: 1.725 }
