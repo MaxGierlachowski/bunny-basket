@@ -1,9 +1,26 @@
 import type { MealSlot, Nutrients, RecipeCategory } from './types.ts'
 
-/** The person's own LLM key and model. Sent with every AI request, never stored on the server. */
-export type AiSettings = { key: string; model?: string; baseUrl?: string }
+export type AiProvider = 'openai' | 'anthropic' | 'google' | 'mistral' | 'custom'
 
-export const DEFAULT_MODEL = 'gpt-6.1-terra'
+/** The person's own LLM key and model. Sent with every AI request, never stored on the server. */
+export type AiSettings = { key: string; provider?: AiProvider; model?: string; baseUrl?: string }
+
+/** Providers with an OpenAI compatible chat API. Speech to text only works with OpenAI. */
+export const PROVIDERS: Record<AiProvider, { label: string; baseUrl: string; model: string; keyHint: string }> = {
+  openai: { label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: 'gpt-6.1-terra', keyHint: 'sk-...' },
+  anthropic: { label: 'Anthropic', baseUrl: 'https://api.anthropic.com/v1', model: 'claude-sonnet-5-5', keyHint: 'sk-ant-...' },
+  google: { label: 'Google Gemini', baseUrl: 'https://generativelanguage.googleapis.com/v1beta/openai', model: 'gemini-flash-latest', keyHint: 'AIza...' },
+  mistral: { label: 'Mistral', baseUrl: 'https://api.mistral.ai/v1', model: 'mistral-medium-latest', keyHint: '' },
+  custom: { label: 'Eigene Adresse', baseUrl: '', model: '', keyHint: '' },
+}
+
+export const DEFAULT_MODEL = PROVIDERS.openai.model
+
+/** Address and model a request goes to. */
+export function aiTarget(ai: Pick<AiSettings, 'provider' | 'model' | 'baseUrl'>) {
+  const provider = PROVIDERS[ai.provider ?? 'openai']
+  return { baseUrl: (ai.baseUrl || provider.baseUrl || PROVIDERS.openai.baseUrl).replace(/\/+$/, ''), model: ai.model || provider.model || DEFAULT_MODEL }
+}
 export const DEFAULT_TRANSCRIBE_MODEL = 'gpt-transcribe'
 
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }

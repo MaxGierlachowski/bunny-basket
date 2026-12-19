@@ -71,11 +71,11 @@ export function GoalEditor({ profile, onChange }: { profile: Profile; onChange: 
           <Stepper value={profile.goalKcal} onChange={(goalKcal) => onChange({ ...profile, goalKcal, body: undefined })} step={50} min={1000} max={5000} format={(v) => `${number(v)} kcal`} />
         </View>
       )}
-      <View className="flex-row items-center gap-4 rounded-card bg-accent-soft p-4">
+      <View className="flex-row items-center gap-4 rounded-card bg-primary-soft p-4">
         <Bunny pose="happy" size={80} />
         <View className="flex-1">
           <Text className="text-[13px] text-ink-2">Dein Tagesziel</Text>
-          <Text className="font-rounded text-[30px] text-ink">{number(profile.goalKcal)} kcal</Text>
+          <Text className="font-rounded text-[30px] text-primary">{number(profile.goalKcal)} kcal</Text>
         </View>
       </View>
     </View>

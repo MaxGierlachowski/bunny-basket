@@ -6,12 +6,15 @@ import { ActivityIndicator, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Food, MealSlot } from '@shared/types.ts'
 import { Button, IconButton } from '@/components/ui'
-import { api, errorText } from '@/lib/api'
+import { ApiError, api, errorText } from '@/lib/api'
 import { addToList, rememberFood } from '@/lib/actions'
+import { deliverFood } from '@/lib/pick'
+import { alive, useApp } from '@/store'
 
-/** Barcode scanner. mode=log opens the amount sheet, otherwise the product goes on the list. */
+/** Barcode scanner. mode=log opens the amount sheet, pick hands it back (recipe, Mahlzeit), otherwise it goes on the list. */
 export default function Scan() {
-  const { mode, slot } = useLocalSearchParams<{ mode?: 'log'; slot?: MealSlot }>()
+  const { mode, slot } = useLocalSearchParams<{ mode?: 'log' | 'pick'; slot?: MealSlot }>()
+  const [unknown, setUnknown] = useState<string | null>(null)
   const insets = useSafeAreaInsets()
   const [permission, requestPermission] = useCameraPermissions()
   const [status, setStatus] = useState<string | null>(null)
@@ -21,14 +24,22 @@ export default function Scan() {
     if (busy.current) return
     busy.current = true
     setStatus('Suche Produkt …')
+    setUnknown(null)
     try {
-      const food = await api<Food>(`/api/products/barcode/${code}`)
+      // Own products with this barcode first, then Open Food Facts.
+      const food = alive(useApp.getState().food).find((f) => f.barcode === code) ?? (await api<Food>(`/api/products/barcode/${code}`))
       rememberFood(food)
       if (mode === 'log') return router.replace({ pathname: '/log/food', params: { id: food.id, slot } })
+      if (mode === 'pick') {
+        deliverFood(food)
+        return router.back()
+      }
       addToList([{ foodId: food.id, name: food.name, department: food.department }])
       setStatus(`${food.name} ist auf der Liste`)
     } catch (error) {
-      setStatus(errorText(error))
+      const notFound = error instanceof ApiError && error.status === 404
+      setStatus(notFound ? 'Dieses Produkt kennen wir noch nicht.' : errorText(error))
+      if (notFound) setUnknown(code)
     }
     setTimeout(() => (busy.current = false), 1500)
   }
@@ -60,7 +71,10 @@ export default function Scan() {
       <View className="absolute inset-x-4 items-center gap-3 rounded-card bg-black/70 p-4" style={{ bottom: insets.bottom + 16 }}>
         {status?.endsWith('…') ? <ActivityIndicator color="white" /> : null}
         <Text className="text-center text-[15px] text-white">{status ?? 'Halte den Barcode in den Rahmen'}</Text>
-        {mode !== 'log' && status && !status.endsWith('…') ? <Button small variant="soft" label="Fertig" onPress={router.back} /> : null}
+        {unknown ? (
+          <Button small label="Selbst anlegen" onPress={() => router.replace({ pathname: '/food/new', params: { barcode: unknown, mode: mode ?? 'list', slot } })} />
+        ) : null}
+        {mode !== 'log' && mode !== 'pick' && status && !status.endsWith('…') ? <Button small variant="soft" label="Fertig" onPress={router.back} /> : null}
       </View>
     </View>
   )

@@ -4,8 +4,10 @@ import { createContext, useContext, useState, type ReactNode } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { STORES, type StoreId } from '@shared/aisles.ts'
+import { PROVIDERS, type AiProvider } from '@shared/buddy.ts'
 import type { Profile } from '@shared/types.ts'
 import { GoalEditor } from '@/components/GoalEditor'
+import { ProviderPicker } from '@/components/ProviderPicker'
 import { Bunny, type BunnyPose } from '@/components/Bunny'
 import { Button, Card, Chip, TextField } from '@/components/ui'
 import { api, errorText } from '@/lib/api'
@@ -180,19 +182,24 @@ function StoreStep({ next }: { next: () => void }) {
 
 function AiStep({ next }: { next: () => void }) {
   const [key, setKey] = useState('')
+  const [provider, setProvider] = useState<AiProvider>('openai')
   return (
     <Frame
       step="ki"
       pose="buddy"
       title="KI Helfer (optional)"
-      text="Mit einem eigenen OpenAI Schlüssel schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy."
+      text="Mit einem eigenen Schlüssel (OpenAI, Anthropic, Gemini oder Mistral) schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy."
       next={async () => {
-        if (key.trim()) await saveAiKey(key.trim())
+        if (key.trim()) {
+          useSettings.getState().set({ ai: { ...useSettings.getState().ai, provider, model: undefined, baseUrl: undefined } })
+          await saveAiKey(key.trim())
+        }
         next()
       }}
       canSkip
     >
-      <TextField value={key} onChangeText={setKey} placeholder="sk-..." autoCapitalize="none" autoCorrect={false} secureTextEntry />
+      <ProviderPicker value={provider} onChange={setProvider} />
+      <TextField value={key} onChangeText={setKey} placeholder={PROVIDERS[provider].keyHint || 'Schlüssel'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
     </Frame>
   )
 }

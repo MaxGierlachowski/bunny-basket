@@ -1,9 +1,10 @@
-import { router } from 'expo-router'
+import { router, useLocalSearchParams } from 'expo-router'
 import { CookingPot, Heart, Plus } from 'lucide-react-native'
 import { useMemo, useState } from 'react'
 import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native'
-import { nutrientsOf, perPortion } from '@shared/nutrition.ts'
+import { nutrientsOf, recipePortion } from '@shared/nutrition.ts'
 import type { Recipe } from '@shared/types.ts'
+import { DiscoverGrid } from '@/components/Discover'
 import { DishTile } from '@/components/Dish'
 import { QuickBar } from '@/components/QuickBar'
 import { Badge, Chip, EmptyState, Group, IconButton, ListRow, Screen, SearchField, Segmented } from '@/components/ui'
@@ -13,7 +14,7 @@ import { newMenu } from '@/lib/menus'
 import { useApp, useFoods, useRows } from '@/store'
 import { useThemeColors } from '@/theme/colors'
 
-type Tab = 'meine' | 'prep' | 'mahlzeiten'
+type Tab = 'meine' | 'entdecken' | 'prep' | 'mahlzeiten'
 type Filter = 'alle' | 'schnell' | 'favoriten' | 'fruehstueck' | 'snack'
 
 const FILTERS: { value: Filter; label: string; test: (r: Recipe) => boolean }[] = [
@@ -25,7 +26,14 @@ const FILTERS: { value: Filter; label: string; test: (r: Recipe) => boolean }[] 
 ]
 
 export default function Recipes() {
-  const [tab, setTab] = useState<Tab>('meine')
+  const params = useLocalSearchParams<{ tab?: Tab }>()
+  const [tab, setTab] = useState<Tab>(params.tab ?? 'meine')
+  // "Alle" on Heute opens this tab with tab=entdecken, also when the screen is already mounted.
+  const [asked, setAsked] = useState(params.tab)
+  if (params.tab !== asked) {
+    setAsked(params.tab)
+    if (params.tab) setTab(params.tab)
+  }
   const [filter, setFilter] = useState<Filter>('alle')
   const [query, setQuery] = useState('')
   const foods = useFoods()
@@ -43,18 +51,30 @@ export default function Recipes() {
   }, [all, tab, filter, q, foods])
 
   return (
-    <Screen subtitle={`${all.length} Rezepte · ${all.filter((r) => r.category === 'prep').length} Prep`} title="Rezepte" trailing={<IconButton icon={Plus} label="Neu" onPress={newMenu} />} footer={<QuickBar />}>
-      <SearchField value={query} onChangeText={setQuery} placeholder="Titel oder Zutat" />
-      <Segmented
-        options={[
-          { value: 'meine', label: 'Meine' },
-          { value: 'prep', label: 'Prep' },
-          { value: 'mahlzeiten', label: 'Mahlzeiten' },
-        ]}
-        value={tab}
-        onChange={setTab}
-      />
-      {tab === 'mahlzeiten' ? (
+    <Screen
+      subtitle={`${all.length} Rezepte · ${all.filter((r) => r.category === 'prep').length} Prep`}
+      title="Rezepte"
+      trailing={<IconButton icon={Plus} label="Neu" onPress={newMenu} />}
+      footer={<QuickBar />}
+      sticky={
+        <>
+          <SearchField value={query} onChangeText={setQuery} placeholder={tab === 'entdecken' ? 'Neue Rezepte suchen' : 'Titel oder Zutat'} />
+          <Segmented
+            options={[
+              { value: 'meine', label: 'Meine' },
+              { value: 'entdecken', label: 'Entdecken' },
+              { value: 'prep', label: 'Prep' },
+              { value: 'mahlzeiten', label: 'Mahlzeiten' },
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+        </>
+      }
+    >
+      {tab === 'entdecken' ? (
+        <DiscoverGrid query={query} tile={tile} />
+      ) : tab === 'mahlzeiten' ? (
         meals.length ? (
           <Group>
             {meals
@@ -82,11 +102,16 @@ export default function Recipes() {
           {recipes.length ? (
             <View className="flex-row flex-wrap justify-between gap-y-4">
               {recipes.map((r) => (
-                <RecipeCard key={r.id} size={tile} recipe={r} kcalPerPortion={perPortion(r.ingredients, r.servings, foods).kcal} />
+                <RecipeCard key={r.id} size={tile} recipe={r} kcalPerPortion={recipePortion(r, foods).kcal} />
               ))}
             </View>
           ) : (
-            <EmptyState pose="chef" title="Nichts gefunden" text="Leg ein eigenes Rezept an oder importiere eins aus einem Link." action={{ label: 'Rezept hinzufügen', onPress: newMenu }} />
+            <EmptyState
+              pose="chef"
+              title={all.length ? 'Nichts gefunden' : 'Noch keine Rezepte'}
+              text="Stöbere bei Entdecken, importiere ein Rezept aus einem Link oder leg ein eigenes an."
+              action={{ label: 'Rezepte entdecken', onPress: () => setTab('entdecken') }}
+            />
           )}
         </>
       )}
@@ -100,19 +125,21 @@ function RecipeCard({ recipe, kcalPerPortion, size }: { recipe: Recipe; kcalPerP
   return (
     <Pressable
       onPress={() => router.push(`/recipe/${recipe.id}`)}
-      onLongPress={() => put('recipe', { ...recipe, favorite: !recipe.favorite })}
-      accessibilityHint="Lange drücken für Favorit"
       style={{ width: size }}
       className="gap-1.5 active:opacity-80"
     >
       <View>
         <DishTile recipe={recipe} size={size} />
         <View className="absolute left-2 top-2 flex-row gap-1">{recipe.category === 'prep' ? <Badge label="Prep" tone="prep" icon={CookingPot} /> : null}</View>
-        {recipe.favorite ? (
-          <View className="absolute right-2 top-2">
-            <Heart size={18} color={c.danger} fill={c.danger} />
-          </View>
-        ) : null}
+        <Pressable
+          onPress={() => put('recipe', { ...recipe, favorite: !recipe.favorite })}
+          accessibilityRole="button"
+          accessibilityLabel={recipe.favorite ? 'Kein Favorit mehr' : 'Als Favorit merken'}
+          hitSlop={8}
+          className="absolute right-2 top-2 size-8 items-center justify-center rounded-full bg-surface/90 active:opacity-70"
+        >
+          <Heart size={17} color={recipe.favorite ? c.danger : c.ink2} fill={recipe.favorite ? c.danger : 'transparent'} />
+        </Pressable>
       </View>
       <Text className="text-[15px] font-semibold text-ink" numberOfLines={2}>
         {recipe.name}

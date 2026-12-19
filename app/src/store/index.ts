@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { CATALOG, STARTER_RECIPES } from '@shared/catalog.ts'
+import { LEGACY_FOODS, STARTER_RECIPE_IDS } from '@shared/catalog.ts'
+import { BLS_FOODS } from '@shared/foods.ts'
 import type { Kind, SyncRecord, SyncResponse } from '@shared/sync.ts'
 import type { Food, HouseholdSettings, ListItem, LogEntry, Meal, PlanEntry, Profile, Recipe } from '@shared/types.ts'
 import { storage } from './storage'
@@ -106,10 +107,18 @@ export function useRows<K extends Kind>(kind: K) {
   return useMemo(() => alive(rows as Rows<Value<K>>), [rows])
 }
 
-/** Catalogue plus the household's own and scanned foods. */
+const BASE_FOODS: [string, Food][] = [...LEGACY_FOODS, ...BLS_FOODS].map((f) => [f.id, f])
+
+/** The food database (BLS) plus the household's own and scanned foods. */
 export function useFoods() {
   const own = useApp((s) => s.food)
-  return useMemo(() => new Map<string, Food>([...CATALOG, ...alive(own)].map((f) => [f.id, f])), [own])
+  return useMemo(() => new Map<string, Food>([...BASE_FOODS, ...alive(own).map((f): [string, Food] => [f.id, f])]), [own])
+}
+
+/** Only the household's own and scanned foods, searched before the BLS. */
+export function useOwnFoods() {
+  const own = useApp((s) => s.food)
+  return useMemo(() => alive(own) as Food[], [own])
 }
 
 export function useRecipes() {
@@ -129,10 +138,11 @@ export function useHousehold(): HouseholdSettings {
   return row && !row.deleted ? row : { id: 'settings', store: 'billa' }
 }
 
-/** A new household gets the starter recipes once. */
-export function seedStarterRecipes() {
+/** The made up starter recipes of the first version go, unless they are still planned from today on. */
+export function removeStarterRecipes(today: string) {
   const state = useApp.getState()
-  if (Object.keys(state.recipe).length === 0) state.putMany('recipe', STARTER_RECIPES)
+  const planned = new Set(alive(state.plan).filter((p) => p.day >= today).map((p) => p.recipeId))
+  for (const id of STARTER_RECIPE_IDS) if (state.recipe[id] && !state.recipe[id].deleted && !planned.has(id)) state.remove('recipe', id)
 }
 
 export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`

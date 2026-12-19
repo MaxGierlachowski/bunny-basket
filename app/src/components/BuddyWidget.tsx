@@ -2,10 +2,10 @@ import { router } from 'expo-router'
 import { useState } from 'react'
 import { Pressable, ScrollView, Text } from 'react-native'
 import type { BuddyWidget } from '@shared/buddy.ts'
-import { matchFood } from '@shared/ingredients.ts'
+import { itemFromLine, matchFood } from '@shared/ingredients.ts'
 import { DishTile } from './Dish'
 import { Button, Card } from './ui'
-import { addToList, ingredientsFromLines, logEstimate, planRecipe, planToList, saveRecipe } from '@/lib/actions'
+import { addToList, ingredientsFromItems, logEstimate, planRecipe, planToList, saveRecipe } from '@/lib/actions'
 import { relativeDay, slotNames } from '@/lib/days'
 import { number } from '@/lib/format'
 import { newId, useFoods, useRecipes } from '@/store'
@@ -77,8 +77,8 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
         {action('Auf die Liste', 'Auf der Liste', () =>
           addToList(
             widget.items.map((item) => {
-              const food = matchFood(item.name, foods.values())
-              return { name: food?.name ?? item.name, foodId: food?.id, department: food?.department ?? 'sonstiges', grams: item.grams }
+              const food = matchFood(item.name)
+              return { name: item.name, foodId: food?.id, department: food?.department ?? 'sonstiges', grams: item.grams }
             }),
           ),
         )}
@@ -107,7 +107,7 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
       </Text>
       {action('Als Rezept speichern', 'Gespeichert', () => {
         const id = newId()
-        saveRecipe({ id, name: recipe.name, servings: recipe.servings, category: recipe.category, steps: recipe.steps, ingredients: ingredientsFromLines(recipe.ingredients, foods) })
+        saveRecipe({ id, name: recipe.name, servings: recipe.servings, category: recipe.category, steps: recipe.steps, ingredients: ingredientsFromItems(recipe.ingredients.map(itemFromLine), foods) })
         router.push({ pathname: '/recipe/[id]', params: { id } })
       })}
     </Card>

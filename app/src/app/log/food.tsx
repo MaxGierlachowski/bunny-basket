@@ -2,16 +2,16 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
 import { round, scale } from '@shared/nutrition.ts'
+import { shortName } from '@shared/foods.ts'
 import type { MealSlot } from '@shared/types.ts'
-import { Emoji } from '@/components/Emoji'
+import { LetterTile } from '@/components/FoodRow'
 import { Button, Card, Chip, Segmented, Sheet, SheetHeader, Stepper } from '@/components/ui'
-import { foodEmoji } from '@/data/art'
 import { addToList, logFood } from '@/lib/actions'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
-import { number } from '@/lib/format'
+import { foodMeta, number } from '@/lib/format'
 import { useFoods } from '@/store'
 
-const PORTIONS = [30, 50, 100, 150, 200, 250]
+const PORTIONS = { g: [30, 50, 100, 150, 200, 250], ml: [100, 150, 200, 250, 330, 500] }
 
 /** Produkt erkannt / Menge wählen: grams, live nutrients, log it (or put it on the list). */
 export default function LogFood() {
@@ -20,6 +20,7 @@ export default function LogFood() {
   const [grams, setGrams] = useState(Number(params.grams) || 100)
   const [slot, setSlot] = useState<MealSlot>(params.slot ?? slotNow())
   if (!food) return null
+  const unit = food.unit ?? 'g'
   const n = round(scale(food.per100, grams / 100))
   const done = () => {
     logFood(food, grams, slot)
@@ -29,19 +30,17 @@ export default function LogFood() {
     <Sheet>
       <SheetHeader title="Menge" left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Loggen', onPress: done }} />
       <Card className="flex-row items-center gap-4">
-        <Emoji name={foodEmoji(food)} size={48} />
+        <LetterTile name={shortName(food)} size={48} />
         <View className="flex-1">
-          <Text className="text-[20px] font-bold text-ink">{food.name}</Text>
-          <Text className="text-[13px] text-ink-2">
-            {number(food.per100.kcal)} kcal pro 100 g{food.barcode ? ' · Open Food Facts' : ''}
-          </Text>
+          <Text className="text-[20px] font-bold text-ink">{shortName(food)}</Text>
+          <Text className="text-[13px] text-ink-2">{foodMeta(food)}</Text>
         </View>
       </Card>
       <View className="items-center gap-3">
-        <Stepper value={grams} onChange={setGrams} step={10} min={5} max={2000} format={(v) => `${v} g`} />
+        <Stepper value={grams} onChange={setGrams} step={10} min={5} max={2000} format={(v) => `${v} ${unit}`} />
         <View className="flex-row flex-wrap justify-center gap-2">
-          {PORTIONS.map((g) => (
-            <Chip key={g} label={`${g} g`} selected={g === grams} onPress={() => setGrams(g)} />
+          {PORTIONS[unit].map((g) => (
+            <Chip key={g} label={`${g} ${unit}`} selected={g === grams} onPress={() => setGrams(g)} />
           ))}
         </View>
       </View>
@@ -64,7 +63,7 @@ export default function LogFood() {
         label="Auf die Einkaufsliste"
         variant="soft"
         onPress={() => {
-          addToList([{ foodId: food.id, name: food.name, department: food.department }])
+          addToList([{ foodId: food.id, name: shortName(food), department: food.department }])
           router.dismissAll()
         }}
       />
