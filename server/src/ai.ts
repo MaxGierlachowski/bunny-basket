@@ -1,6 +1,7 @@
 import { LEGACY_FOODS } from '../../shared/catalog.ts'
 import { BLS_FOODS } from '../../shared/foods.ts'
 import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate, type LabelValues } from '../../shared/buddy.ts'
+import { numberIn } from '../../shared/label.ts'
 import { recipePortion } from '../../shared/nutrition.ts'
 import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
 import type { Db } from './db.ts'
@@ -144,15 +145,6 @@ export async function estimate(ai: AiSettings, input: { text?: string; image?: s
   const result = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? '{}')
   const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0))
   return { name: String(result.name ?? 'Essen'), grams: n(result.grams), kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
-}
-
-/** First number in an answer like 11, "11,0 g" or "1046 kJ / 250 kcal" (the kcal one when both are given). */
-export function numberIn(value: unknown, unit?: string) {
-  if (typeof value === 'number') return Math.max(0, value)
-  const text = String(value ?? '').replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2') // "1.046 kJ"
-  const withUnit = unit && new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${unit}`, 'i').exec(text)
-  const match = withUnit || /(\d+(?:[.,]\d+)?)/.exec(text)
-  return match ? Number(match[1].replace(',', '.')) : 0
 }
 
 /** The value of the first key that matches, also one level deep ({"per100g": {...}}). */

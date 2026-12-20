@@ -1,50 +1,81 @@
 import { useState } from 'react'
 import { Text } from 'react-native'
-import { PROVIDERS, type AiProvider } from '@shared/buddy.ts'
+import { PROVIDERS, type AiProvider, type AiSettings } from '@shared/buddy.ts'
 import { Bunny } from '@/components/Bunny'
 import { ProviderPicker } from '@/components/ProviderPicker'
-import { Button, Page, TextField } from '@/components/ui'
-import { saveAiKey, useSettings } from '@/store/settings'
+import { Button, Page, Segmented, TextField } from '@/components/ui'
+import { saveAiKey, saveVisionKey, useSettings, type VisionMode } from '@/store/settings'
 
-/** The person's own AI key (OpenAI, Anthropic, Gemini, Mistral or any OpenAI compatible address). Secure store of this phone only. */
-export default function AiSettings() {
+type Model = Omit<AiSettings, 'key'> & { connected: boolean }
+
+/** The person's own AI keys: one for Buddy, optionally a second (often smaller and faster) model just for photos. */
+export default function AiSettingsScreen() {
   const ai = useSettings((s) => s.ai)
+  const vision = useSettings((s) => s.vision)
   const set = useSettings((s) => s.set)
-  const [provider, setProvider] = useState<AiProvider>(ai.provider ?? 'openai')
-  const [key, setKey] = useState('')
-  const [model, setModel] = useState(ai.model ?? '')
-  const [baseUrl, setBaseUrl] = useState(ai.baseUrl ?? '')
-  const [saved, setSaved] = useState(false)
-  const info = PROVIDERS[provider]
-  const changed = provider !== (ai.provider ?? 'openai')
-
-  const save = async () => {
-    set({ ai: { ...ai, provider, model: model.trim() || undefined, baseUrl: provider === 'custom' ? baseUrl.trim() || undefined : undefined } })
-    if (key.trim()) await saveAiKey(key.trim())
-    setKey('')
-    setSaved(true)
-  }
 
   return (
     <Page title="Buddy und KI">
       <Bunny pose="buddy" size={110} />
       <Text className="px-1 text-[15px] text-ink-2">
-        Mit deinem eigenen Schlüssel schätzt Buddy Fotos, plant mit euch und hört zu. Der Schlüssel bleibt auf diesem Handy und wird bei jeder Anfrage nur durchgereicht, nie gespeichert.
+        Mit deinem eigenen Schlüssel plant Buddy mit euch, schätzt Essen und hört zu. Schlüssel bleiben auf diesem Handy und werden bei jeder Anfrage nur durchgereicht, nie gespeichert.
       </Text>
+      <ModelForm model={ai} onSave={(m) => set({ ai: { ...ai, ...m } })} saveKey={saveAiKey} voiceHint />
+
+      <Text className="px-1 pt-4 text-[17px] font-bold text-ink">Fotos erkennen</Text>
+      <Segmented<VisionMode>
+        options={[
+          { value: 'device', label: 'Auf dem Handy' },
+          { value: 'same', label: 'Wie Buddy' },
+          { value: 'api', label: 'Eigenes Modell' },
+        ]}
+        value={vision.mode}
+        onChange={(mode) => set({ vision: { ...vision, mode } })}
+      />
+      <Text className="px-1 text-[13px] text-ink-2">
+        {vision.mode === 'device'
+          ? 'Nährwerttabellen liest das Handy selbst, ohne Schlüssel und ohne dass das Foto das Handy verlässt. Gerichte auf Fotos schätzen braucht ein Modell.'
+          : vision.mode === 'same'
+            ? 'Fotos gehen an das Modell von Buddy. Es muss Bilder verstehen (zum Beispiel gpt-5-mini oder Gemini).'
+            : 'Ein eigenes Modell nur für Fotos, zum Beispiel ein kleines, schnelles mit Bildverständnis.'}
+      </Text>
+      {vision.mode === 'api' ? <ModelForm model={vision} onSave={(m) => set({ vision: { ...vision, ...m } })} saveKey={saveVisionKey} /> : null}
+    </Page>
+  )
+}
+
+function ModelForm({ model: saved, onSave, saveKey, voiceHint }: { model: Model; onSave: (m: Omit<AiSettings, 'key'>) => void; saveKey: (key: string | null) => Promise<void>; voiceHint?: boolean }) {
+  const [provider, setProvider] = useState<AiProvider>(saved.provider ?? 'openai')
+  const [key, setKey] = useState('')
+  const [model, setModel] = useState(saved.model ?? '')
+  const [baseUrl, setBaseUrl] = useState(saved.baseUrl ?? '')
+  const [done, setDone] = useState(false)
+  const info = PROVIDERS[provider]
+  const changed = provider !== (saved.provider ?? 'openai')
+
+  const save = async () => {
+    onSave({ provider, model: model.trim() || undefined, baseUrl: provider === 'custom' ? baseUrl.trim() || undefined : undefined })
+    if (key.trim()) await saveKey(key.trim())
+    setKey('')
+    setDone(true)
+  }
+
+  return (
+    <>
       <Text className="px-1 text-[13px] font-semibold text-ink-2">Anbieter</Text>
       <ProviderPicker
         value={provider}
         onChange={(p) => {
           setProvider(p)
           setModel('')
-          setSaved(false)
+          setDone(false)
         }}
       />
       <TextField
-        label={ai.connected && !changed ? 'Schlüssel (gespeichert)' : `${info.label} Schlüssel`}
+        label={saved.connected && !changed ? 'Schlüssel (gespeichert)' : `${info.label} Schlüssel`}
         value={key}
         onChangeText={setKey}
-        placeholder={ai.connected && !changed ? '••••••••••••' : info.keyHint || 'Schlüssel'}
+        placeholder={saved.connected && !changed ? '••••••••••••' : info.keyHint || 'Schlüssel'}
         autoCapitalize="none"
         autoCorrect={false}
         secureTextEntry
@@ -53,9 +84,9 @@ export default function AiSettings() {
       {provider === 'custom' ? (
         <TextField label="Adresse (OpenAI kompatibel)" value={baseUrl} onChangeText={setBaseUrl} placeholder="https://..." autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       ) : null}
-      {provider !== 'openai' ? <Text className="px-1 text-[13px] text-ink-2">Die Spracheingabe braucht einen OpenAI Schlüssel, alles andere geht auch mit {info.label}.</Text> : null}
-      <Button label={saved ? 'Gespeichert' : 'Speichern'} onPress={save} disabled={changed && !key.trim()} />
-      {ai.connected ? <Button label="Schlüssel entfernen" variant="plain" onPress={() => saveAiKey(null)} /> : null}
-    </Page>
+      {voiceHint && provider !== 'openai' ? <Text className="px-1 text-[13px] text-ink-2">Die Spracheingabe braucht einen OpenAI Schlüssel, alles andere geht auch mit {info.label}.</Text> : null}
+      <Button label={done ? 'Gespeichert' : 'Speichern'} onPress={save} disabled={changed && !key.trim()} />
+      {saved.connected ? <Button label="Schlüssel entfernen" variant="plain" onPress={() => saveKey(null)} /> : null}
+    </>
   )
 }
