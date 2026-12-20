@@ -178,7 +178,8 @@ export async function readLabel(ai: AiSettings, image: string): Promise<LabelVal
         role: 'user',
         content: [
           { type: 'text', text: 'Nährwerte pro 100 g oder 100 ml von dieser Packung:' },
-          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
+          // detail high: with the default the image is scaled down until the small print is unreadable
+          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}`, ...((ai.provider ?? 'openai') === 'openai' && { detail: 'high' }) } },
         ],
       },
     ],
@@ -203,7 +204,7 @@ export async function readLabel(ai: AiSettings, image: string): Promise<LabelVal
     fat: n(pick(result, /^(fat|fett|total_?fat)$/i) ?? pick(result, /fat|fett/i)),
   }
   if (!label.kcal && !label.protein && !label.carbs && !label.fat) {
-    console.warn('label: no values in answer', answer.slice(0, 300))
+    console.warn('label: no values in answer', { provider: ai.provider ?? 'openai', model: aiTarget(ai).model, imageKb: Math.round((image.length * 3) / 4 / 1024) }, answer.slice(0, 300))
     throw new AiError(422, 'Auf dem Foto konnte ich keine Nährwerttabelle lesen. Fotografiere die Tabelle gerade, scharf und ohne Spiegelung, oder trag die Werte selbst ein.')
   }
   return label
