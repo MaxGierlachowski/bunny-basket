@@ -38,7 +38,7 @@ export default function EditMeal() {
     ])
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-ground">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
         <SheetHeader title={existing ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !meal.name.trim() || !meal.ingredients.length }} />
       </View>

@@ -2,11 +2,12 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { router } from 'expo-router'
 import { Mic, Send, Square } from 'lucide-react-native'
 import { useRef, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { create } from 'zustand'
 import type { BuddyResponse, BuddyWidget, ChatMessage } from '@shared/buddy.ts'
 import { Bunny } from '@/components/Bunny'
+import { Markdown } from '@/components/Markdown'
 import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
 import { NoKey } from '@/components/NoKey'
 import { Chip, SheetHeader } from '@/components/ui'
@@ -82,7 +83,7 @@ export default function Buddy() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-ground">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
       <View className="px-4 pt-2">
         <SheetHeader title="Buddy" left={{ label: 'Schließen', onPress: router.back }} right={turns.length ? { label: 'Neu', onPress: () => useChat.setState({ turns: [] }) } : undefined} />
       </View>
@@ -102,7 +103,7 @@ export default function Buddy() {
         {turns.map((turn, i) => (
           <View key={i} className={turn.role === 'user' ? 'items-end' : 'items-start gap-2'}>
             <View className={turn.role === 'user' ? 'max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2' : 'max-w-[90%] rounded-2xl rounded-bl-md bg-surface px-4 py-2'}>
-              <Text className={turn.role === 'user' ? 'text-[16px] text-on-primary' : 'text-[16px] text-ink'}>{turn.content}</Text>
+              {turn.role === 'user' ? <Text className="text-[16px] text-on-primary">{turn.content}</Text> : <Markdown text={turn.content} className="text-[16px] leading-[22px] text-ink" />}
             </View>
             {turn.widgets?.map((w, j) => (
               <View key={widgetKey(w, j)} className="w-full">

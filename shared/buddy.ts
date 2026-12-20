@@ -37,3 +37,5 @@ export type BuddyRequest = { ai: AiSettings; messages: ChatMessage[]; today: str
 export type BuddyResponse = { reply: string; widgets: BuddyWidget[] }
 
 export type Estimate = Nutrients & { name: string; grams: number }
+/** Values per 100 g or ml as printed on a pack. */
+export type LabelValues = Nutrients & { name?: string; brand?: string; unit: 'g' | 'ml' }

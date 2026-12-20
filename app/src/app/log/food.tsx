@@ -16,7 +16,10 @@ const PORTIONS = { g: [30, 50, 100, 150, 200, 250], ml: [100, 150, 200, 250, 330
 /** Produkt erkannt / Menge wählen: grams, live nutrients, log it (or put it on the list). */
 export default function LogFood() {
   const params = useLocalSearchParams<{ id: string; slot?: MealSlot; grams?: string }>()
-  const food = useFoods().get(params.id)
+  const foods = useFoods()
+  const scanned = foods.get(params.id)
+  // Values corrected by hand (same barcode, own product) count instead of the scanned ones.
+  const food = (scanned?.source === 'off' && [...foods.values()].find((f) => f.source === 'own' && f.barcode === scanned.barcode)) || scanned
   const [grams, setGrams] = useState(Number(params.grams) || 100)
   const [slot, setSlot] = useState<MealSlot>(params.slot ?? slotNow())
   if (!food) return null
@@ -36,8 +39,11 @@ export default function LogFood() {
           <Text className="text-[13px] text-ink-2">{foodMeta(food)}</Text>
         </View>
       </Card>
+      {food.source !== 'bls' ? (
+        <Button label="Werte stimmen nicht?" variant="plain" small onPress={() => router.push({ pathname: '/food/new', params: { from: food.id, mode: 'log', slot } })} />
+      ) : null}
       <View className="items-center gap-3">
-        <Stepper value={grams} onChange={setGrams} step={10} min={5} max={2000} format={(v) => `${v} ${unit}`} />
+        <Stepper value={grams} onChange={setGrams} min={1} max={5000} unit={unit} />
         <View className="flex-row flex-wrap justify-center gap-2">
           {PORTIONS[unit].map((g) => (
             <Chip key={g} label={`${g} ${unit}`} selected={g === grams} onPress={() => setGrams(g)} />

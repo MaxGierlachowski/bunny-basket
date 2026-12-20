@@ -8,7 +8,7 @@ import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod'
 import { KINDS } from '../../shared/sync.ts'
-import { AiError, buddy, estimate, transcribe } from './ai.ts'
+import { AiError, buddy, estimate, readLabel, transcribe } from './ai.ts'
 import { createVerifier, type AuthConfig } from './auth.ts'
 import type { Db } from './db.ts'
 import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
@@ -47,6 +47,7 @@ const schemas = {
   importUrl: z.object({ url: z.url().startsWith('https://') }),
   buddy: z.object({ ai, today: day, messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
   estimate: z.object({ ai, text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
+  label: z.object({ ai, image: z.string().min(1).max(4_000_000) }),
   transcribe: z.object({ ai, audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
 }
 
@@ -150,6 +151,10 @@ export function createApp(db: Db, options: AppOptions) {
   api.post('/ai/estimate', limitAi, json(schemas.estimate), async (c) => {
     const { ai, ...input } = c.req.valid('json')
     return c.json(await estimate(ai, input))
+  })
+  api.post('/ai/label', limitAi, json(schemas.label), async (c) => {
+    const { ai, image } = c.req.valid('json')
+    return c.json(await readLabel(ai, image))
   })
   api.post('/ai/transcribe', limitAi, json(schemas.transcribe), async (c) => {
     const { ai, audio, mime } = c.req.valid('json')
