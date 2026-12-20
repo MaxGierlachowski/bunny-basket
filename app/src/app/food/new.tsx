@@ -2,16 +2,16 @@ import { router, useLocalSearchParams } from 'expo-router'
 import { Camera } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
-import type { LabelValues } from '@shared/buddy.ts'
 import type { Department, Food, MealSlot } from '@shared/types.ts'
 import { Button, Chip, Segmented, Sheet, SheetHeader, TextField } from '@/components/ui'
 import { addToList } from '@/lib/actions'
-import { api, errorText } from '@/lib/api'
+import { ApiError, errorText } from '@/lib/api'
 import { departmentNames } from '@/lib/format'
+import { readLabelPhoto } from '@/lib/label'
 import { photoBase64 } from '@/lib/media'
 import { deliverFood, isWaitingForFood } from '@/lib/pick'
 import { newId, useApp, useFoods } from '@/store'
-import { aiSettings, useSettings } from '@/store/settings'
+import { useCanReadPhotos } from '@/store/settings'
 
 const DEPARTMENTS: Department[] = ['obst-gemuese', 'kuehlregal', 'brot', 'fleisch-fisch', 'trocken', 'konserven', 'fruehstueck', 'suesses', 'getraenke', 'tiefkuehl', 'backen', 'sonstiges']
 
@@ -35,7 +35,7 @@ export default function NewFood() {
   const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const connected = useSettings((s) => s.ai.connected)
+  const canRead = useCanReadPhotos()
   const set = (key: keyof typeof values) => (text: string) => setValues((v) => ({ ...v, [key]: text }))
 
   /** Photo of the nutrition table: the AI reads the values per 100 g, the person checks them. */
@@ -46,14 +46,14 @@ export default function NewFood() {
     setError('')
     setNotice('')
     try {
-      const label = await api<LabelValues>('/api/ai/label', { method: 'POST', body: { ai: await aiSettings(), image: shot.base64 }, timeoutMs: 90_000 })
+      const label = await readLabelPhoto(shot)
       setValues({ kcal: text(label.kcal), protein: text(label.protein), carbs: text(label.carbs), fat: text(label.fat) })
       setUnit(label.unit)
       if (!name.trim() && label.name) setName(label.name)
       if (!brand.trim() && label.brand) setBrand(label.brand)
       setNotice(`Gelesen: ${label.kcal} kcal pro 100 ${label.unit}. Bitte kurz prüfen.`)
     } catch (e) {
-      setError(errorText(e))
+      setError(e instanceof ApiError ? errorText(e) : String((e as Error).message))
     } finally {
       setReading(false)
     }
@@ -92,8 +92,8 @@ export default function NewFood() {
             ? `Barcode ${params.barcode} kennen wir noch nicht. Trag die Werte von der Packung ein, beim nächsten Scan ist es da.`
             : 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle.'}
       </Text>
-      {connected ? (
-        <Button label={reading ? 'Buddy liest das Etikett …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} loading={reading} />
+      {canRead ? (
+        <Button label={reading ? 'Etikett wird gelesen …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} loading={reading} />
       ) : (
         <Text className="px-1 text-[13px] text-ink-3">Mit einem KI Schlüssel (Einstellungen, Buddy und KI) liest die App die Werte aus einem Foto.</Text>
       )}
