@@ -10,7 +10,7 @@ import { api, errorText } from '@/lib/api'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { photoBase64 } from '@/lib/media'
 import { number } from '@/lib/format'
-import { aiSettings, useSettings } from '@/store/settings'
+import { aiSettings, useSettings, visionSettings } from '@/store/settings'
 
 /** Foto schätzen: photo or a short description, the person's model estimates, the person checks and logs. */
 export default function EstimateSheet() {
@@ -24,10 +24,15 @@ export default function EstimateSheet() {
   const [error, setError] = useState<string | null>(null)
 
   const run = async (image = photo?.base64) => {
-    const ai = await aiSettings()
-    if (!ai) return
-    setBusy(true)
     setError(null)
+    const ai = image ? await visionSettings() : await aiSettings()
+    if (!ai)
+      return setError(
+        image && useSettings.getState().vision.mode === 'device'
+          ? 'Gerichte auf Fotos kann das Handy noch nicht selbst schätzen. Wähl unter Buddy und KI ein Modell für Fotos, oder beschreib das Essen.'
+          : 'Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.',
+      )
+    setBusy(true)
     try {
       setResult(await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image, text: text.trim() || undefined }, timeoutMs: 90_000 }))
     } catch (e) {
