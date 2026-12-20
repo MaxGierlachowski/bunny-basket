@@ -1,42 +1,75 @@
 import { router, useLocalSearchParams } from 'expo-router'
+import { Camera } from 'lucide-react-native'
 import { useState } from 'react'
 import { Text, View } from 'react-native'
+import type { LabelValues } from '@shared/buddy.ts'
 import type { Department, Food, MealSlot } from '@shared/types.ts'
 import { Button, Chip, Segmented, Sheet, SheetHeader, TextField } from '@/components/ui'
 import { addToList } from '@/lib/actions'
+import { api, errorText } from '@/lib/api'
 import { departmentNames } from '@/lib/format'
+import { photoBase64 } from '@/lib/media'
 import { deliverFood, isWaitingForFood } from '@/lib/pick'
-import { newId, useApp } from '@/store'
+import { newId, useApp, useFoods } from '@/store'
+import { aiSettings, useSettings } from '@/store/settings'
 
 const DEPARTMENTS: Department[] = ['obst-gemuese', 'kuehlregal', 'brot', 'fleisch-fisch', 'trocken', 'konserven', 'fruehstueck', 'suesses', 'getraenke', 'tiefkuehl', 'backen', 'sonstiges']
 
 const num = (text: string) => Math.max(0, Number(text.replace(',', '.')) || 0)
+const text = (n?: number) => (n ? String(n).replace('.', ',') : '')
 
 /**
  * Eigenes Produkt: what is not in the database (or a barcode nobody knows yet) with values from the pack.
  * mode says where it goes next: log (amount sheet), pick (back to the recipe or Mahlzeit), list.
+ * from: a scanned product whose values are wrong. Its values are the start, the corrected copy replaces it for this barcode.
  */
 export default function NewFood() {
-  const params = useLocalSearchParams<{ name?: string; barcode?: string; mode?: 'log' | 'pick' | 'list'; slot?: MealSlot }>()
-  const [name, setName] = useState(params.name ?? '')
-  const [brand, setBrand] = useState('')
-  const [unit, setUnit] = useState<'g' | 'ml'>('g')
-  const [values, setValues] = useState({ kcal: '', protein: '', carbs: '', fat: '' })
-  const [department, setDepartment] = useState<Department>('sonstiges')
+  const params = useLocalSearchParams<{ name?: string; barcode?: string; from?: string; mode?: 'log' | 'pick' | 'list'; slot?: MealSlot }>()
+  const from = useFoods().get(params.from ?? '')
+  const barcode = params.barcode ?? from?.barcode
+  const [name, setName] = useState(params.name ?? from?.name ?? '')
+  const [brand, setBrand] = useState(from?.brand ?? '')
+  const [unit, setUnit] = useState<'g' | 'ml'>(from?.unit === 'ml' ? 'ml' : 'g')
+  const [values, setValues] = useState({ kcal: text(from?.per100.kcal), protein: text(from?.per100.protein), carbs: text(from?.per100.carbs), fat: text(from?.per100.fat) })
+  const [department, setDepartment] = useState<Department>(from?.department ?? 'sonstiges')
+  const [reading, setReading] = useState(false)
+  const [error, setError] = useState('')
+  const connected = useSettings((s) => s.ai.connected)
   const set = (key: keyof typeof values) => (text: string) => setValues((v) => ({ ...v, [key]: text }))
+
+  /** Photo of the nutrition table: the AI reads the values per 100 g, the person checks them. */
+  const readLabel = async () => {
+    const shot = await photoBase64('camera')
+    if (!shot) return
+    setReading(true)
+    setError('')
+    try {
+      const label = await api<LabelValues>('/api/ai/label', { method: 'POST', body: { ai: await aiSettings(), image: shot.base64 }, timeoutMs: 90_000 })
+      setValues({ kcal: text(label.kcal), protein: text(label.protein), carbs: text(label.carbs), fat: text(label.fat) })
+      setUnit(label.unit)
+      if (!name.trim() && label.name) setName(label.name)
+      if (!brand.trim() && label.brand) setBrand(label.brand)
+    } catch (e) {
+      setError(errorText(e))
+    } finally {
+      setReading(false)
+    }
+  }
 
   const save = () => {
     const food: Food = {
-      id: params.barcode ? `own:${params.barcode}` : `own-${newId()}`,
+      id: from?.source === 'own' ? from.id : barcode ? `own:${barcode}` : `own-${newId()}`,
       name: name.trim(),
       source: 'own',
       department,
       per100: { kcal: num(values.kcal), protein: num(values.protein), carbs: num(values.carbs), fat: num(values.fat) },
       ...(brand.trim() && { brand: brand.trim() }),
-      ...(params.barcode && { barcode: params.barcode }),
+      ...(barcode && { barcode }),
       ...(unit === 'ml' && { unit: 'ml' as const }),
     }
     useApp.getState().put('food', food)
+    // Corrected from the amount sheet: back to it, it shows the corrected product from now on
+    if (params.mode === 'log' && params.from) return router.back()
     if (params.mode === 'log') return router.replace({ pathname: '/log/food', params: { id: food.id, slot: params.slot } })
     if (params.mode === 'pick' && isWaitingForFood()) {
       deliverFood(food)
@@ -48,8 +81,20 @@ export default function NewFood() {
 
   return (
     <Sheet>
-      <SheetHeader title="Eigenes Produkt" left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !name.trim() }} />
-      {params.barcode ? <Text className="px-1 text-[15px] text-ink-2">Barcode {params.barcode} kennen wir noch nicht. Trag die Werte von der Packung ein, beim nächsten Scan ist es da.</Text> : null}
+      <SheetHeader title={from ? 'Werte korrigieren' : 'Eigenes Produkt'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !name.trim() }} />
+      <Text className="px-1 text-[15px] text-ink-2">
+        {from
+          ? 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle. Beim nächsten Scan nehmen wir deine Werte.'
+          : params.barcode
+            ? `Barcode ${params.barcode} kennen wir noch nicht. Trag die Werte von der Packung ein, beim nächsten Scan ist es da.`
+            : 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle.'}
+      </Text>
+      {connected ? (
+        <Button label={reading ? 'Buddy liest das Etikett …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} />
+      ) : (
+        <Text className="px-1 text-[13px] text-ink-3">Mit einem KI Schlüssel (Einstellungen, Buddy und KI) liest die App die Werte aus einem Foto.</Text>
+      )}
+      {error ? <Text className="px-1 text-[15px] text-danger">{error}</Text> : null}
       <TextField label="Name" value={name} onChangeText={setName} placeholder="z. B. Hafer Porridge Apfel" autoFocus={!name} />
       <TextField label="Marke (optional)" value={brand} onChangeText={setBrand} placeholder="z. B. Spar" />
       <Segmented

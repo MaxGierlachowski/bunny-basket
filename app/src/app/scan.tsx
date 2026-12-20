@@ -27,7 +27,9 @@ export default function Scan() {
     setUnknown(null)
     try {
       // Own products with this barcode first, then Open Food Facts.
-      const food = alive(useApp.getState().food).find((f) => f.barcode === code) ?? (await api<Food>(`/api/products/barcode/${code}`))
+      const known = alive(useApp.getState().food).filter((f) => f.barcode === code)
+      // A corrected own product wins over the Open Food Facts one remembered earlier.
+      const food = known.find((f) => f.source === 'own') ?? known[0] ?? (await api<Food>(`/api/products/barcode/${code}`))
       rememberFood(food)
       if (mode === 'log') return router.replace({ pathname: '/log/food', params: { id: food.id, slot } })
       if (mode === 'pick') {
