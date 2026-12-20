@@ -40,7 +40,7 @@ export default function NewFood() {
 
   /** Photo of the nutrition table: the AI reads the values per 100 g, the person checks them. */
   const readLabel = async () => {
-    const shot = await photoBase64('camera')
+    const shot = await photoBase64('camera', 2000)
     if (!shot) return
     setReading(true)
     setError('')
