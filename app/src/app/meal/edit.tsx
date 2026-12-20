@@ -1,13 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native'
+import { Platform, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { nutrientsOf, round } from '@shared/nutrition.ts'
 import type { Meal } from '@shared/types.ts'
 import { dialog } from '@/lib/dialog'
 import { EmojiPicker } from '@/components/EmojiPicker'
 import { IngredientEditor } from '@/components/IngredientEditor'
-import { Button, SheetHeader, TextField } from '@/components/ui'
+import { Button, KeyboardSafe, SheetHeader, TextField } from '@/components/ui'
 import { number } from '@/lib/format'
 import { newId, useApp, useFoods } from '@/store'
 
@@ -38,7 +38,7 @@ export default function EditMeal() {
     ])
 
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
+    <KeyboardSafe className="bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
         <SheetHeader title={existing ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !meal.name.trim() || !meal.ingredients.length }} />
       </View>
@@ -62,6 +62,6 @@ export default function EditMeal() {
         </View>
         {existing ? <Button label="Mahlzeit löschen" variant="danger" onPress={remove} /> : null}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }

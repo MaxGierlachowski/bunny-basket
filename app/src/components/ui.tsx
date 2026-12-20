@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react-native'
 import { ChevronLeft, Minus, Plus, Search, X } from 'lucide-react-native'
 import { router } from 'expo-router'
-import { Children, isValidElement, type ReactNode } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react'
+import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { cn } from '@/lib/utils'
 import { useThemeColors } from '@/theme/colors'
@@ -291,14 +291,35 @@ export function EmptyState({ pose = 'happy', title, text, action }: { pose?: Bun
 
 /**
  * Keeps a focused field above the keyboard. Expo apps are edge to edge, so Android no longer shrinks the window
- * for the keyboard by itself: without this the field near the bottom disappears under it.
+ * for the keyboard. KeyboardAvoidingView measures inside a sheet wrongly there (its frame is relative to the sheet),
+ * so on Android we pad by the keyboard height ourselves: every screen and sheet ends at the bottom of the display.
  */
-export function KeyboardSafe({ children }: { children: ReactNode }) {
+export function KeyboardSafe({ children, className }: { children: ReactNode; className?: string }) {
+  const keyboard = useKeyboardHeight()
+  if (Platform.OS !== 'android')
+    return (
+      <KeyboardAvoidingView behavior="padding" className={cn('flex-1', className)}>
+        {children}
+      </KeyboardAvoidingView>
+    )
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1">
+    <View className={cn('flex-1', className)} style={{ paddingBottom: keyboard }}>
       {children}
-    </KeyboardAvoidingView>
+    </View>
   )
+}
+
+function useKeyboardHeight() {
+  const [height, setHeight] = useState(0)
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height))
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0))
+    return () => {
+      show.remove()
+      hide.remove()
+    }
+  }, [])
+  return height
 }
 
 /** Content of a sheet (presented as formSheet by the router): padded, scrolling. */

@@ -1,11 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router'
 import { useState } from 'react'
-import { KeyboardAvoidingView, Platform, ScrollView, Switch, Text, View } from 'react-native'
+import { Platform, ScrollView, Switch, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import type { Recipe } from '@shared/types.ts'
 import { EmojiPicker } from '@/components/EmojiPicker'
 import { IngredientEditor } from '@/components/IngredientEditor'
-import { Segmented, SheetHeader, Stepper, TextField } from '@/components/ui'
+import { KeyboardSafe, Segmented, SheetHeader, Stepper, TextField } from '@/components/ui'
 import { saveRecipe } from '@/lib/actions'
 import { newId, useApp } from '@/store'
 import { useThemeColors } from '@/theme/colors'
@@ -28,7 +28,7 @@ export default function EditRecipe() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
+    <KeyboardSafe className="bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
         <SheetHeader title={existing ? 'Rezept bearbeiten' : 'Neues Rezept'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !recipe.name.trim() }} />
       </View>
@@ -66,6 +66,6 @@ export default function EditRecipe() {
         <IngredientEditor value={recipe.ingredients} onChange={(ingredients) => set({ ingredients })} />
         <TextField label="Zubereitung, ein Schritt pro Zeile" value={steps} onChangeText={setSteps} multiline textAlignVertical="top" style={{ minHeight: 140 }} />
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }
