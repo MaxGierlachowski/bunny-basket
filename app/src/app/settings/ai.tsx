@@ -34,7 +34,7 @@ export default function AiSettingsScreen() {
       />
       <Text className="px-1 text-[13px] text-ink-2">
         {vision.mode === 'device'
-          ? 'Nährwerttabellen liest das Handy selbst, ohne Schlüssel und ohne dass das Foto das Handy verlässt. Gerichte auf Fotos schätzen braucht ein Modell.'
+          ? 'Das Handy liest Nährwerttabellen und schätzt Gerichte selbst (Gemini Nano auf Android, Apple Intelligence auf iPhone), ohne Schlüssel und ohne dass das Foto das Handy verlässt. Nicht jedes Handy hat so ein Modell.'
           : vision.mode === 'same'
             ? 'Fotos gehen an das Modell von Buddy. Es muss Bilder verstehen (zum Beispiel gpt-5-mini oder Gemini).'
             : 'Ein eigenes Modell nur für Fotos, zum Beispiel ein kleines, schnelles mit Bildverständnis.'}
