@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native'
+import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { STORES, type StoreId } from '@shared/aisles.ts'
 import { PROVIDERS, type AiProvider } from '@shared/buddy.ts'
@@ -9,7 +9,7 @@ import type { Profile } from '@shared/types.ts'
 import { GoalEditor } from '@/components/GoalEditor'
 import { ProviderPicker } from '@/components/ProviderPicker'
 import { Bunny, type BunnyPose } from '@/components/Bunny'
-import { Button, Card, Chip, TextField } from '@/components/ui'
+import { Button, Card, Chip, KeyboardSafe, TextField } from '@/components/ui'
 import { api, errorText } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { number } from '@/lib/format'
@@ -29,7 +29,7 @@ function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', 
   const setStep = useContext(StepContext)
   const back = () => setStep(STEPS[Math.max(index - 1, 0)])
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
+    <KeyboardSafe className="bg-ground">
       <View className="flex-row items-center gap-3 px-4" style={{ paddingTop: insets.top + 8 }}>
         {index > 0 ? (
           <Pressable onPress={back} accessibilityLabel="Zurück" className="size-9 items-center justify-center rounded-full border border-line bg-surface">
@@ -64,7 +64,7 @@ function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', 
       <View className="px-4 pt-2" style={{ paddingBottom: insets.bottom + 16 }}>
         <Button label={nextLabel} onPress={next} />
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }
 
