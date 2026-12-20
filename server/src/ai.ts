@@ -1,6 +1,6 @@
 import { LEGACY_FOODS } from '../../shared/catalog.ts'
 import { BLS_FOODS } from '../../shared/foods.ts'
-import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate } from '../../shared/buddy.ts'
+import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate, type LabelValues } from '../../shared/buddy.ts'
 import { recipePortion } from '../../shared/nutrition.ts'
 import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
 import type { Db } from './db.ts'
@@ -144,6 +144,25 @@ export async function estimate(ai: AiSettings, input: { text?: string; image?: s
   const result = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? '{}')
   const n = (v: unknown) => Math.max(0, Math.round(Number(v) || 0))
   return { name: String(result.name ?? 'Essen'), grams: n(result.grams), kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
+}
+
+/** Reads the nutrition table of a pack: values per 100 g or 100 ml, never per portion. */
+export async function readLabel(ai: AiSettings, image: string): Promise<LabelValues> {
+  const data = await chat(ai, {
+    messages: [
+      {
+        role: 'system',
+        content:
+          'Lies die Nährwerttabelle auf dem Foto einer Lebensmittelpackung. Nimm die Spalte pro 100 g oder 100 ml, nicht pro Portion. Antworte nur mit JSON: {"name","brand","unit":"g"|"ml","kcal","protein","carbs","fat"}. Unbekanntes als null.',
+      },
+      { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }] },
+    ],
+    ...((ai.provider ?? 'openai') === 'openai' && { response_format: { type: 'json_object' } }),
+  })
+  const result = JSON.parse(String(data.choices?.[0]?.message?.content ?? '').match(/\{[\s\S]*\}/)?.[0] ?? '{}')
+  const n = (v: unknown) => Math.max(0, Math.round((Number(String(v ?? '').replace(',', '.')) || 0) * 10) / 10)
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
+  return { name: text(result.name), brand: text(result.brand), unit: result.unit === 'ml' ? 'ml' : 'g', kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
 }
 
 /** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */

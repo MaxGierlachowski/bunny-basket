@@ -41,3 +41,11 @@ test('estimates come back as clean numbers', async () => {
   const res = await post(app, '/api/ai/estimate', { ai: { key: 'sk-test-123456' }, text: 'eine Käsekrainer' }, await token('anna'))
   assert.deepEqual(await res.json(), { name: 'Käsekrainer', grams: 180, kcal: 520, protein: 20, carbs: 3, fat: 0 })
 })
+
+test('a nutrition label photo gives values per 100 g', async () => {
+  const { app } = testApp()
+  const bodies = fakeAi([{ role: 'assistant', content: 'Hier: {"name":"Skyr Natur","brand":null,"unit":"g","kcal":63,"protein":"11,0","carbs":4,"fat":0.2}' }])
+  const res = await post(app, '/api/ai/label', { ai: { key: 'sk-test-123456' }, image: 'aGVsbG8=' }, await token('anna'))
+  assert.deepEqual(await res.json(), { name: 'Skyr Natur', unit: 'g', kcal: 63, protein: 11, carbs: 4, fat: 0.2 })
+  assert.match(bodies[0].messages[1].content[0].image_url.url, /^data:image\/jpeg;base64,aGVsbG8=/)
+})

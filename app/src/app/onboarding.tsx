@@ -1,7 +1,7 @@
 import { router } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
 import { createContext, useContext, useState, type ReactNode } from 'react'
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native'
+import { KeyboardAvoidingView, Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { STORES, type StoreId } from '@shared/aisles.ts'
 import { PROVIDERS, type AiProvider } from '@shared/buddy.ts'
@@ -29,7 +29,7 @@ function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', 
   const setStep = useContext(StepContext)
   const back = () => setStep(STEPS[Math.max(index - 1, 0)])
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-ground">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
       <View className="flex-row items-center gap-3 px-4" style={{ paddingTop: insets.top + 8 }}>
         {index > 0 ? (
           <Pressable onPress={back} accessibilityLabel="Zurück" className="size-9 items-center justify-center rounded-full border border-line bg-surface">
