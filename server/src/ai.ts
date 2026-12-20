@@ -146,6 +146,25 @@ export async function estimate(ai: AiSettings, input: { text?: string; image?: s
   return { name: String(result.name ?? 'Essen'), grams: n(result.grams), kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
 }
 
+/** First number in an answer like 11, "11,0 g" or "1046 kJ / 250 kcal" (the kcal one when both are given). */
+export function numberIn(value: unknown, unit?: string) {
+  if (typeof value === 'number') return Math.max(0, value)
+  const text = String(value ?? '').replace(/(\d)\.(\d{3})(?!\d)/g, '$1$2') // "1.046 kJ"
+  const withUnit = unit && new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*${unit}`, 'i').exec(text)
+  const match = withUnit || /(\d+(?:[.,]\d+)?)/.exec(text)
+  return match ? Number(match[1].replace(',', '.')) : 0
+}
+
+/** The value of the first key that matches, also one level deep ({"per100g": {...}}). */
+function pick(result: Record<string, unknown>, pattern: RegExp): unknown {
+  for (const [key, value] of Object.entries(result)) if (pattern.test(key) && (typeof value !== 'object' || value === null)) return value
+  for (const value of Object.values(result)) if (value && typeof value === 'object' && !Array.isArray(value)) {
+    const found = pick(value as Record<string, unknown>, pattern)
+    if (found !== undefined) return found
+  }
+  return undefined
+}
+
 /** Reads the nutrition table of a pack: values per 100 g or 100 ml, never per portion. */
 export async function readLabel(ai: AiSettings, image: string): Promise<LabelValues> {
   const data = await chat(ai, {
@@ -153,16 +172,41 @@ export async function readLabel(ai: AiSettings, image: string): Promise<LabelVal
       {
         role: 'system',
         content:
-          'Lies die Nährwerttabelle auf dem Foto einer Lebensmittelpackung. Nimm die Spalte pro 100 g oder 100 ml, nicht pro Portion. Antworte nur mit JSON: {"name","brand","unit":"g"|"ml","kcal","protein","carbs","fat"}. Unbekanntes als null.',
+          'Lies die Nährwerttabelle auf dem Foto einer Lebensmittelpackung. Nimm die Spalte pro 100 g oder 100 ml, nicht pro Portion. Antworte nur mit JSON, Zahlen ohne Einheit: {"name":string|null,"brand":string|null,"unit":"g"|"ml","kcal":number,"protein":number,"carbs":number,"fat":number}. Siehst du keine Nährwerttabelle, antworte {"error":"keine Tabelle"}.',
       },
-      { role: 'user', content: [{ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } }] },
+      {
+        role: 'user',
+        content: [
+          { type: 'text', text: 'Nährwerte pro 100 g oder 100 ml von dieser Packung:' },
+          { type: 'image_url', image_url: { url: `data:image/jpeg;base64,${image}` } },
+        ],
+      },
     ],
     ...((ai.provider ?? 'openai') === 'openai' && { response_format: { type: 'json_object' } }),
   })
-  const result = JSON.parse(String(data.choices?.[0]?.message?.content ?? '').match(/\{[\s\S]*\}/)?.[0] ?? '{}')
-  const n = (v: unknown) => Math.max(0, Math.round((Number(String(v ?? '').replace(',', '.')) || 0) * 10) / 10)
-  const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined)
-  return { name: text(result.name), brand: text(result.brand), unit: result.unit === 'ml' ? 'ml' : 'g', kcal: n(result.kcal), protein: n(result.protein), carbs: n(result.carbs), fat: n(result.fat) }
+  const answer = String(data.choices?.[0]?.message?.content ?? '')
+  let result: Record<string, unknown> = {}
+  try {
+    result = JSON.parse(answer.match(/\{[\s\S]*\}/)?.[0] ?? '{}')
+  } catch {
+    console.warn('label: answer was no JSON', answer.slice(0, 300))
+  }
+  const n = (v: unknown, unit?: string) => Math.round(numberIn(v, unit) * 10) / 10
+  const text = (v: unknown) => (typeof v === 'string' && v.trim() && v !== 'null' ? v.trim() : undefined)
+  const label: LabelValues = {
+    name: text(result.name),
+    brand: text(result.brand),
+    unit: String(pick(result, /^(unit|einheit)$/i) ?? '').toLowerCase() === 'ml' ? 'ml' : 'g',
+    kcal: n(pick(result, /kcal|kalorien|energ|calor/i), 'kcal'),
+    protein: n(pick(result, /protein|eiwei/i)),
+    carbs: n(pick(result, /carb|kohlenhydr/i)),
+    fat: n(pick(result, /^(fat|fett|total_?fat)$/i) ?? pick(result, /fat|fett/i)),
+  }
+  if (!label.kcal && !label.protein && !label.carbs && !label.fat) {
+    console.warn('label: no values in answer', answer.slice(0, 300))
+    throw new AiError(422, 'Auf dem Foto konnte ich keine Nährwerttabelle lesen. Fotografiere die Tabelle gerade, scharf und ohne Spiegelung, oder trag die Werte selbst ein.')
+  }
+  return label
 }
 
 /** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */
