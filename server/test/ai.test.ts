@@ -47,5 +47,20 @@ test('a nutrition label photo gives values per 100 g', async () => {
   const bodies = fakeAi([{ role: 'assistant', content: 'Hier: {"name":"Skyr Natur","brand":null,"unit":"g","kcal":63,"protein":"11,0","carbs":4,"fat":0.2}' }])
   const res = await post(app, '/api/ai/label', { ai: { key: 'sk-test-123456' }, image: 'aGVsbG8=' }, await token('anna'))
   assert.deepEqual(await res.json(), { name: 'Skyr Natur', unit: 'g', kcal: 63, protein: 11, carbs: 4, fat: 0.2 })
-  assert.match(bodies[0].messages[1].content[0].image_url.url, /^data:image\/jpeg;base64,aGVsbG8=/)
+  assert.match(bodies[0].messages[1].content[1].image_url.url, /^data:image\/jpeg;base64,aGVsbG8=/)
+})
+
+test('label answers with units, nested objects or kJ still give the numbers', async () => {
+  const { app } = testApp()
+  fakeAi([{ role: 'assistant', content: '{"per_100g":{"energy":"1046 kJ / 250 kcal","protein":"11,0 g","Kohlenhydrate":"4 g","fat":"0,2 g"},"unit":"g"}' }])
+  const res = await post(app, '/api/ai/label', { ai: { key: 'sk-test-123456' }, image: 'aGVsbG8=' }, await token('anna'))
+  assert.deepEqual(await res.json(), { unit: 'g', kcal: 250, protein: 11, carbs: 4, fat: 0.2 })
+})
+
+test('a photo without a nutrition table says so instead of returning zeros', async () => {
+  const { app } = testApp()
+  fakeAi([{ role: 'assistant', content: '{"error":"keine Tabelle"}' }])
+  const res = await post(app, '/api/ai/label', { ai: { key: 'sk-test-123456' }, image: 'aGVsbG8=' }, await token('anna'))
+  assert.equal(res.status, 502)
+  assert.match(((await res.json()) as any).error, /keine Nährwerttabelle/)
 })

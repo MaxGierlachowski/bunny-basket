@@ -34,6 +34,7 @@ export default function NewFood() {
   const [department, setDepartment] = useState<Department>(from?.department ?? 'sonstiges')
   const [reading, setReading] = useState(false)
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const connected = useSettings((s) => s.ai.connected)
   const set = (key: keyof typeof values) => (text: string) => setValues((v) => ({ ...v, [key]: text }))
 
@@ -43,12 +44,14 @@ export default function NewFood() {
     if (!shot) return
     setReading(true)
     setError('')
+    setNotice('')
     try {
       const label = await api<LabelValues>('/api/ai/label', { method: 'POST', body: { ai: await aiSettings(), image: shot.base64 }, timeoutMs: 90_000 })
       setValues({ kcal: text(label.kcal), protein: text(label.protein), carbs: text(label.carbs), fat: text(label.fat) })
       setUnit(label.unit)
       if (!name.trim() && label.name) setName(label.name)
       if (!brand.trim() && label.brand) setBrand(label.brand)
+      setNotice(`Gelesen: ${label.kcal} kcal pro 100 ${label.unit}. Bitte kurz prüfen.`)
     } catch (e) {
       setError(errorText(e))
     } finally {
@@ -90,11 +93,12 @@ export default function NewFood() {
             : 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle.'}
       </Text>
       {connected ? (
-        <Button label={reading ? 'Buddy liest das Etikett …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} />
+        <Button label={reading ? 'Buddy liest das Etikett …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} loading={reading} />
       ) : (
         <Text className="px-1 text-[13px] text-ink-3">Mit einem KI Schlüssel (Einstellungen, Buddy und KI) liest die App die Werte aus einem Foto.</Text>
       )}
       {error ? <Text className="px-1 text-[15px] text-danger">{error}</Text> : null}
+      {notice ? <Text className="px-1 text-[15px] text-primary">{notice}</Text> : null}
       <TextField label="Name" value={name} onChangeText={setName} placeholder="z. B. Hafer Porridge Apfel" autoFocus={!name} />
       <TextField label="Marke (optional)" value={brand} onChangeText={setBrand} placeholder="z. B. Spar" />
       <Segmented

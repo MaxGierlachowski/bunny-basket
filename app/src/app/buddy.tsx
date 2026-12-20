@@ -2,7 +2,7 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import { router } from 'expo-router'
 import { Mic, Send, Square } from 'lucide-react-native'
 import { useRef, useState } from 'react'
-import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { create } from 'zustand'
 import type { BuddyResponse, BuddyWidget, ChatMessage } from '@shared/buddy.ts'
@@ -10,7 +10,7 @@ import { Bunny } from '@/components/Bunny'
 import { Markdown } from '@/components/Markdown'
 import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
 import { NoKey } from '@/components/NoKey'
-import { Chip, SheetHeader } from '@/components/ui'
+import { Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
 import { api, errorText } from '@/lib/api'
 import { today } from '@/lib/days'
 import { fileBase64 } from '@/lib/media'
@@ -83,7 +83,7 @@ export default function Buddy() {
   }
 
   return (
-    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
+    <KeyboardSafe className="bg-ground">
       <View className="px-4 pt-2">
         <SheetHeader title="Buddy" left={{ label: 'Schließen', onPress: router.back }} right={turns.length ? { label: 'Neu', onPress: () => useChat.setState({ turns: [] }) } : undefined} />
       </View>
@@ -137,6 +137,6 @@ export default function Buddy() {
           {text.trim() ? <Send size={20} color={c.onPrimary} /> : recording ? <Square size={18} color={c.onPrimary} /> : <Mic size={20} color={c.onPrimary} />}
         </Pressable>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardSafe>
   )
 }
