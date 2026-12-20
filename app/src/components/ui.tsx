@@ -2,7 +2,7 @@ import type { LucideIcon } from 'lucide-react-native'
 import { ChevronLeft, Minus, Plus, Search, X } from 'lucide-react-native'
 import { router } from 'expo-router'
 import { Children, isValidElement, type ReactNode } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { ActivityIndicator, KeyboardAvoidingView, Pressable, ScrollView, Text, TextInput, View, type TextInputProps } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { cn } from '@/lib/utils'
 import { useThemeColors } from '@/theme/colors'
@@ -204,7 +204,8 @@ export function ListRow({ left, title, sub, value, onPress, right, onLongPress }
   )
 }
 
-export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format = String }: { value: number; onChange: (value: number) => void; step?: number; min?: number; max?: number; format?: (value: number) => string }) {
+/** Minus, value, plus. With unit the value is a field to type in ("123 g"), for exact amounts. */
+export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format = String, unit }: { value: number; onChange: (value: number) => void; step?: number; min?: number; max?: number; format?: (value: number) => string; unit?: string }) {
   const c = useThemeColors()
   const round = (v: number) => Math.round(v * 100) / 100
   return (
@@ -212,9 +213,24 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format =
       <Pressable onPress={() => onChange(round(Math.max(min, value - step)))} accessibilityLabel="Weniger" className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
         <Minus size={18} color={c.ink} />
       </Pressable>
-      <Text className="min-w-[72px] px-2 text-center text-[17px] font-semibold text-ink" accessibilityLiveRegion="polite">
-        {format(value)}
-      </Text>
+      {unit ? (
+        <View className="min-w-[96px] flex-row items-baseline justify-center px-2">
+          <TextInput
+            value={value ? String(value) : ''}
+            onChangeText={(t) => onChange(Math.min(max, Number(t.replace(/\D/g, '')) || 0))}
+            onBlur={() => value < min && onChange(min)}
+            keyboardType="number-pad"
+            selectTextOnFocus
+            accessibilityLabel={`Menge in ${unit}`}
+            className="min-w-[40px] p-0 text-right text-[17px] font-semibold text-ink"
+          />
+          <Text className="pl-1 text-[17px] font-semibold text-ink">{unit}</Text>
+        </View>
+      ) : (
+        <Text className="min-w-[72px] px-2 text-center text-[17px] font-semibold text-ink" accessibilityLiveRegion="polite">
+          {format(value)}
+        </Text>
+      )}
       <Pressable onPress={() => onChange(round(Math.min(max, value + step)))} accessibilityLabel="Mehr" className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
         <Plus size={18} color={c.ink} />
       </Pressable>
@@ -273,14 +289,35 @@ export function EmptyState({ pose = 'happy', title, text, action }: { pose?: Bun
   )
 }
 
+/**
+ * Keeps a focused field above the keyboard. Expo apps are edge to edge, so Android no longer shrinks the window
+ * for the keyboard by itself: without this the field near the bottom disappears under it.
+ */
+export function KeyboardSafe({ children }: { children: ReactNode }) {
+  return (
+    <KeyboardAvoidingView behavior="padding" className="flex-1">
+      {children}
+    </KeyboardAvoidingView>
+  )
+}
+
 /** Content of a sheet (presented as formSheet by the router): padded, scrolling. */
 export function Sheet({ children, scroll = true }: { children: ReactNode; scroll?: boolean }) {
   const insets = useSafeAreaInsets()
-  if (!scroll) return <View className="flex-1 bg-ground px-4 pt-2" style={{ paddingBottom: insets.bottom + 12 }}>{children}</View>
+  if (!scroll)
+    return (
+      <KeyboardSafe>
+        <View className="flex-1 bg-ground px-4 pt-2" style={{ paddingBottom: insets.bottom + 12 }}>
+          {children}
+        </View>
+      </KeyboardSafe>
+    )
   return (
-    <ScrollView nestedScrollEnabled className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
-      {children}
-    </ScrollView>
+    <KeyboardSafe>
+      <ScrollView nestedScrollEnabled className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 24 }} keyboardShouldPersistTaps="handled">
+        {children}
+      </ScrollView>
+    </KeyboardSafe>
   )
 }
 
@@ -289,15 +326,17 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   const insets = useSafeAreaInsets()
   const c = useThemeColors()
   return (
-    <ScrollView className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4" contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
-      <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} className="h-11 flex-row items-center self-start">
-        <ChevronLeft size={26} color={c.primary} />
-        <Text className="text-[17px] text-primary">Zurück</Text>
-      </Pressable>
-      <View className="pb-2">
-        <Header title={title} />
-      </View>
-      {children}
-    </ScrollView>
+    <KeyboardSafe>
+      <ScrollView className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4" contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} className="h-11 flex-row items-center self-start">
+          <ChevronLeft size={26} color={c.primary} />
+          <Text className="text-[17px] text-primary">Zurück</Text>
+        </Pressable>
+        <View className="pb-2">
+          <Header title={title} />
+        </View>
+        {children}
+      </ScrollView>
+    </KeyboardSafe>
   )
 }

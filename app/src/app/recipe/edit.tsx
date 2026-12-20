@@ -28,7 +28,7 @@ export default function EditRecipe() {
   }
 
   return (
-    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-ground">
+    <KeyboardAvoidingView behavior="padding" className="flex-1 bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
         <SheetHeader title={existing ? 'Rezept bearbeiten' : 'Neues Rezept'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !recipe.name.trim() }} />
       </View>
