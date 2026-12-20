@@ -4,7 +4,7 @@ Nutrition app: recipes, week plan, shopping list sorted by Austrian supermarket 
 
 ## Layout
 
-- `app/` Expo SDK 58 app. Expo Router routes in `app/src/app`, everything else in `app/src/{components,data,lib,store,theme}`. Read `app/AGENTS.md` before touching Expo APIs.
+- `app/` Expo SDK 59 app. Expo Router routes in `app/src/app`, everything else in `app/src/{components,data,lib,store,theme}`. Read `app/AGENTS.md` before touching Expo APIs.
 - `shared/` Pure TypeScript used by app and server. No React, no Node APIs. Imports between shared files use explicit `.ts` extensions.
 - `server/` Hono API on Node 24 (native TypeScript, `node:sqlite`). Run with `node src/index.ts`, test with `npm test` (node:test).
 - `docs/` Research and plan. The Doop canvas is the source of truth for the UI (every screen in light and dark).

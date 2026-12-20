@@ -9,6 +9,7 @@ import { logEstimate } from '@/lib/actions'
 import { api, errorText } from '@/lib/api'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { photoBase64 } from '@/lib/media'
+import { estimateOnDevice, OnDeviceError } from '@/lib/onDevice'
 import { number } from '@/lib/format'
 import { aiSettings, useSettings, visionSettings } from '@/store/settings'
 
@@ -16,6 +17,7 @@ import { aiSettings, useSettings, visionSettings } from '@/store/settings'
 export default function EstimateSheet() {
   const params = useLocalSearchParams<{ slot?: MealSlot }>()
   const connected = useSettings((s) => s.ai.connected)
+  const vision = useSettings((s) => s.vision.mode)
   const [slot, setSlot] = useState<MealSlot>(params.slot ?? slotNow())
   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null)
   const [text, setText] = useState('')
@@ -23,20 +25,22 @@ export default function EstimateSheet() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const run = async (image = photo?.base64) => {
+  /** Photos go to the photo model or the phone's own model; a description alone goes to Buddy's model (or the phone's without a key). */
+  const run = async (shot = photo) => {
     setError(null)
-    const ai = image ? await visionSettings() : await aiSettings()
-    if (!ai)
-      return setError(
-        image && useSettings.getState().vision.mode === 'device'
-          ? 'Gerichte auf Fotos kann das Handy noch nicht selbst schätzen. Wähl unter Buddy und KI ein Modell für Fotos, oder beschreib das Essen.'
-          : 'Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.',
-      )
+    const description = text.trim() || undefined
+    const onDevice = shot ? useSettings.getState().vision.mode === 'device' : !useSettings.getState().ai.connected
+    const ai = onDevice ? null : shot ? await visionSettings() : await aiSettings()
+    if (!onDevice && !ai) return setError('Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.')
     setBusy(true)
     try {
-      setResult(await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image, text: text.trim() || undefined }, timeoutMs: 90_000 }))
+      setResult(
+        onDevice
+          ? await estimateOnDevice({ uri: shot?.uri, text: description })
+          : await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image: shot?.base64, text: description }, timeoutMs: 90_000 }),
+      )
     } catch (e) {
-      setError(errorText(e))
+      setError(e instanceof OnDeviceError ? e.message : errorText(e))
     }
     setBusy(false)
   }
@@ -45,10 +49,10 @@ export default function EstimateSheet() {
     const shot = await photoBase64(source)
     if (!shot) return
     setPhoto(shot)
-    run(shot.base64)
+    run(shot)
   }
 
-  if (!connected) return <NoKey what="Foto schätzen" />
+  if (!connected && vision !== 'device') return <NoKey what="Foto schätzen" />
 
   return (
     <Sheet>
