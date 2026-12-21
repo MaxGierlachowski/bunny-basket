@@ -14,6 +14,7 @@ import type { Db } from './db.ts'
 import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
 import { chefkochRecipe, discover } from './chefkoch.ts'
 import { productByBarcode, searchProducts } from './products.ts'
+import { createToken, deleteToken, isApiToken, readList, tokenInfo, userForToken, writeList } from './integration.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from './security.ts'
 
@@ -49,6 +50,19 @@ const schemas = {
   estimate: z.object({ ai, text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
   label: z.object({ ai, image: z.string().min(1).max(4_000_000) }),
   transcribe: z.object({ ai, audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
+  list: z.object({
+    items: z
+      .array(
+        z.object({
+          id: z.string().min(1).max(80).optional(),
+          name: z.string().trim().min(1).max(80).optional(),
+          note: z.string().max(200).optional(),
+          done: z.boolean().optional(),
+          deleted: z.boolean().optional(),
+        }),
+      )
+      .max(500),
+  }),
 }
 
 const json = <T extends z.ZodType>(schema: T) =>
@@ -70,22 +84,26 @@ export function createApp(db: Db, options: AppOptions) {
 
   app.get('/api/health', (c) => c.json({ ok: true, db: db.isOpen }))
 
-  const requireUser = async (c: Context<Env>, next: Next) => {
+  /** Bearer token to user id: Logto access tokens for the app, personal API tokens (bb_…) for /api/v1 only. */
+  const authenticate = (lookup: (token: string) => Promise<string | null> | string | null) => async (c: Context<Env>, next: Next) => {
     const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
-    if (!token) {
+    const userId = token ? await lookup(token) : null
+    if (!userId) {
       const ip = clientIp(peerAddress(c), c.req.raw.headers, options.trustProxy ?? false)
       const wait = anonymous.retryAfter(ip)
       anonymous.hit(ip)
       if (wait) return tooMany(c, wait)
+      throw new HTTPException(401, { message: 'Unauthorized' })
     }
-    const userId = token ? await verify(token) : null
-    if (!userId) throw new HTTPException(401, { message: 'Unauthorized' })
     const wait = apiCalls.retryAfter(userId)
     if (wait) return tooMany(c, wait)
     apiCalls.hit(userId)
     c.set('userId', userId)
     await next()
   }
+
+  const requireUser = authenticate((token) => (isApiToken(token) ? null : verify(token)))
+  const requireApiToken = authenticate((token) => (isApiToken(token) ? userForToken(db, token) : null))
 
   const limitAi = async (c: Context<Env>, next: Next) => {
     const wait = aiCalls.retryAfter(c.get('userId'))
@@ -110,6 +128,13 @@ export function createApp(db: Db, options: AppOptions) {
   })
   api.delete('/me', (c) => {
     deleteUser(db, c.get('userId'))
+    return c.json({ ok: true })
+  })
+
+  api.get('/token', (c) => c.json({ token: tokenInfo(db, c.get('userId')) }))
+  api.post('/token', (c) => c.json(createToken(db, c.get('userId'))))
+  api.delete('/token', (c) => {
+    deleteToken(db, c.get('userId'))
     return c.json({ ok: true })
   })
 
@@ -161,6 +186,14 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json({ text: await transcribe(ai, audio, mime) })
   })
 
+  // For scripts and automations (e.g. a Bring or Google Keep sync), with the personal API token
+  const v1 = new Hono<Env>()
+  v1.use(requireApiToken)
+  v1.get('/list', (c) => c.json({ items: readList(db, c.get('userId')) }))
+  v1.post('/list', json(schemas.list), (c) => c.json({ items: writeList(db, c.get('userId'), c.req.valid('json').items) }))
+
+  // v1 first: its routes answer before the app's Logto check on /api/*
+  app.route('/api/v1', v1)
   app.route('/api', api)
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404))

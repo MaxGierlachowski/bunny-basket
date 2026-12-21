@@ -67,8 +67,8 @@ export function deleteUser(db: Db, userId: string) {
 
 const scopeOf = (record: SyncRecord, userId: string, householdId: string) => (isShared(record.kind) ? householdId : `u:${userId}`)
 
-/** Applies the changes (newer wins) and returns everything the user may see that changed after the cursor. */
-export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord[]): SyncResponse {
+/** Writes the changes, newer wins. Shared kinds go to the household, the rest stays with the user. */
+export function applyChanges(db: Db, userId: string, changes: SyncRecord[]) {
   const householdId = ensureUser(db, userId)
   const existing = db.prepare('SELECT updated_at FROM records WHERE scope = ? AND kind = ? AND id = ?')
   const upsert = db.prepare(`
@@ -89,6 +89,12 @@ export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord
     db.exec('ROLLBACK')
     throw error
   }
+  return householdId
+}
+
+/** Applies the changes and returns everything the user may see that changed after the cursor. */
+export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord[]): SyncResponse {
+  const householdId = applyChanges(db, userId, changes)
   const rows = db
     .prepare('SELECT kind, id, data, updated_at, deleted, rev FROM records WHERE scope IN (?, ?) AND rev > ? ORDER BY rev')
     .all(householdId, `u:${userId}`, cursor) as { kind: SyncRecord['kind']; id: string; data: string; updated_at: string; deleted: number; rev: number }[]

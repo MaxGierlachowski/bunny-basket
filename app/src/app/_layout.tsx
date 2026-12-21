@@ -75,6 +75,7 @@ function Navigation() {
           <Stack.Screen name="settings/ai" />
           <Stack.Screen name="settings/health" />
           <Stack.Screen name="settings/store" />
+          <Stack.Screen name="settings/api" />
           <Stack.Screen name="goal-reached" options={sheet([0.55])} />
         </Stack.Protected>
         {/* Last, so it is never the fallback screen when a guard hides "/" */}
