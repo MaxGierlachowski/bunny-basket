@@ -1,13 +1,17 @@
 const { withAppBuildGradle } = require('expo/config-plugins')
 
-// Release builds are signed with a stable key so a newer APK installs over the old one.
-// CI passes BUNNY_STORE_FILE and BUNNY_KEY_PASSWORD from repository secrets; without them the debug key is used.
+// Release builds are signed with the shared Google Play upload key (PKCS12) so a newer build installs over the old one.
+// CI passes BUNNY_STORE_FILE, BUNNY_STORE_PASSWORD, BUNNY_KEY_ALIAS and BUNNY_KEY_PASSWORD from the repository
+// secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.
+// Store and key password are the same for the shared key; alias defaults to "upload".
+// Without BUNNY_STORE_FILE the debug key is used.
 const UPLOAD = `
         upload {
             storeFile file(System.getenv('BUNNY_STORE_FILE') ?: 'debug.keystore')
-            storePassword System.getenv('BUNNY_KEY_PASSWORD')
-            keyAlias 'upload'
-            keyPassword System.getenv('BUNNY_KEY_PASSWORD')
+            storeType 'pkcs12'
+            storePassword System.getenv('BUNNY_STORE_PASSWORD') ?: System.getenv('BUNNY_KEY_PASSWORD')
+            keyAlias System.getenv('BUNNY_KEY_ALIAS') ?: 'upload'
+            keyPassword System.getenv('BUNNY_KEY_PASSWORD') ?: System.getenv('BUNNY_STORE_PASSWORD')
         }`
 
 const RELEASE_BLOCK = /(release \{[^}]*?)signingConfig signingConfigs\.debug/

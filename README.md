@@ -26,12 +26,13 @@ Eigene Logto Instanz in Dokploy (`auth.bunny-basket.hosting.home.mxgi.io`). Die 
 
 Jede Änderung an `app/` oder `shared/` baut eine APK (GitHub Actions, Artefakt „phone-apk“). Ein Tag mit Nummer (`001`, `002`, …) veröffentlicht sie als GitHub Release.
 
-Releases sollten mit einem eigenen Upload Key signiert sein, sonst nimmt der Workflow den öffentlichen Debug Key (nur zum Testen; eine später richtig signierte APK installiert sich dann nicht über die Testversion). Einmalig anlegen und als GitHub Secrets hinterlegen:
+Signiert wird mit dem gemeinsamen Upload Key aller Apps (Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Ohne die Secrets nimmt der Workflow den öffentlichen Debug Key, nur zum Testen.
 
-```bash
-keytool -genkeypair -v -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
-base64 -w0 upload.jks   # Inhalt als Secret ANDROID_KEYSTORE_BASE64
-                        # Passwort als Secret ANDROID_KEY_PASSWORD
-```
+## App Store und Google Play
 
-Für App Store und Play Store: `npx expo prebuild` und dann ein signiertes AAB (`./gradlew bundleRelease`) bzw. ein Archiv in Xcode. Apple Health ist auf iOS noch nicht angebunden (Stub in `app/src/lib/health.ios.ts`).
+| Workflow | Start | Ergebnis |
+| --- | --- | --- |
+| `iOS` (`ios.yml`) | Tag mit Nummer oder von Hand | signierter Build in TestFlight |
+| `Google Play` (`play.yml`) | von Hand | AAB im Track `internal` |
+
+Vor jedem Upload `ios.buildNumber` und `android.versionCode` in `app/app.json` erhöhen. Die Workflows nutzen nur die gemeinsamen Secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`, `IOS_DIST_P12`, `IOS_DIST_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` und die Android-Keystore-Secrets). Apple Health ist auf iOS noch nicht angebunden (Stub in `app/src/lib/health.ios.ts`).

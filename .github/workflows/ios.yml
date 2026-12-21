@@ -1,0 +1,67 @@
+name: iOS
+
+# Builds the iPhone app on a macOS runner.
+# Every pull request and change to main only checks that the app compiles (unsigned).
+# A numeric tag (001, 002, ...) or a manual start signs the app and uploads it to TestFlight.
+# Uses the shared secrets of all apps (Settings, Secrets and variables, Actions):
+#   secret/variable APPLE_TEAM_ID   Team ID
+#   secret ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect team key with the Admin role
+#   secret IOS_DIST_P12 (base64), IOS_DIST_PASSWORD   the shared Apple Distribution certificate
+# The build number is ios.buildNumber in app/app.json and has to grow with every upload.
+
+on:
+  push:
+    branches: [main]
+    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    tags: ['[0-9]*']
+  pull_request:
+    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-26
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: app
+    env:
+      RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo prebuild --platform ios
+
+      - name: Compile check (unsigned)
+        if: env.UPLOAD != 'true'
+        env:
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+        run: ../.github/scripts/ios-build.sh check
+
+      - name: Sign and upload to TestFlight
+        if: env.UPLOAD == 'true'
+        env:
+          EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
+          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
+          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
+        run: ../.github/scripts/ios-build.sh upload

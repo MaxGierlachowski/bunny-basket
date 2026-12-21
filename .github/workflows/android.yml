@@ -3,7 +3,8 @@ name: Android APK
 # Builds the Android APK (Expo, no Expo account needed) on every change to main.
 # Pushing a numeric tag (001, 002, ...) or starting the workflow with a release number also publishes
 # a GitHub release with the APK.
-# Secrets ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD sign it with the upload key,
+# The shared upload key (secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
+# ANDROID_KEY_PASSWORD) signs it,
 # the variable API_URL (default: the official server on Dokploy) is baked in as the server.
 
 on:
@@ -60,14 +61,22 @@ jobs:
         # Without the upload key the APK is signed with the public debug key: fine for testing,
         # but an APK signed with the upload key will not install over it later.
         if: env.KEYSTORE == ''
-        run: echo "::warning::Signed with the debug key. Set ANDROID_KEYSTORE_BASE64 and ANDROID_KEY_PASSWORD for real releases (see README)."
+        run: echo "::warning::Signed with the debug key. Set the shared upload key secrets (ANDROID_KEYSTORE_BASE64 and its passwords) for real releases."
 
       - name: Signing key
         if: env.KEYSTORE != ''
+        env:
+          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.jks"
-          echo "BUNNY_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
-          echo "BUNNY_KEY_PASSWORD=${{ secrets.ANDROID_KEY_PASSWORD }}" >> "$GITHUB_ENV"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
+          {
+            echo "BUNNY_STORE_FILE=$RUNNER_TEMP/upload.p12"
+            echo "BUNNY_STORE_PASSWORD=$STORE_PASSWORD"
+            echo "BUNNY_KEY_ALIAS=${KEY_ALIAS:-upload}"
+            echo "BUNNY_KEY_PASSWORD=${KEY_PASSWORD:-$STORE_PASSWORD}"
+          } >> "$GITHUB_ENV"
 
       - name: Build release APK
         working-directory: app/android
