@@ -51,6 +51,14 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       PRIMARY KEY (scope, kind, id)
     );
     CREATE INDEX IF NOT EXISTS records_rev ON records (scope, rev);
+    -- Personal API token for scripts (one per user). Only the SHA-256 is kept, hint is shown in the app.
+    CREATE TABLE IF NOT EXISTS api_tokens (
+      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      hash TEXT NOT NULL UNIQUE,
+      hint TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT
+    );
   `)
   return db
 }
