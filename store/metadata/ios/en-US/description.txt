@@ -1,0 +1,40 @@
+Bunny Basket brings a recipe book, week plan, shopping list and calorie tracker into one app. One loop instead of five apps: save a recipe, plan it, shop for it, cook it and log it with one tap.
+
+RECIPE BOOK
+• Create your own recipes or import one from a link; Bunny Basket reads the ingredients and steps for you
+• Discover recipes on Chefkoch (a German recipe site) and add them to your book
+• Calories and macros per portion are calculated from the ingredients
+• Meal prep as its own category
+• Cook mode: one big step at a time, the screen stays on, timers straight from the recipe text
+
+WEEK PLAN
+• Plan dishes for the week, with fixed meals per day
+• One tap puts the week's ingredients on the shopping list
+
+SHOPPING LIST IN AISLE ORDER
+• Sorted by the aisles of your supermarket: Billa, Billa Plus, Spar and Eurospar, Interspar, Hofer, Lidl, Penny, MPreis, Unimarkt, ADEG and Nah und Frisch
+• The order learns from every shopping trip
+• Add products to the list by barcode
+• Works in the supermarket's dead spot too
+
+CALORIE TRACKER
+• Search products or scan the barcode (nutrition from Open Food Facts)
+• Log recipes and fixed meals with one tap, with your own portion
+• Daily overview with a calorie ring and macros, your own calorie goal
+TOGETHER
+• You share recipes, the plan and the list in your household, and they sync automatically
+• Calorie goal and diary stay private
+• Invite with a code
+
+BUDDY (OPTIONAL)
+• An assistant that finds recipes, plans and adds to the list, and asks before every change
+• Estimate photos of food, on the phone itself or with your own AI key (OpenAI, Anthropic, Google, Mistral)
+• Without a key everything else works fully
+
+LANGUAGE
+• English and German, following your phone's language. The food database and Chefkoch recipes are in German.
+
+YOUR DATA
+• No ads, no analytics, no tracking
+• Try it without an account: the demo mode shows everything with sample data
+• Delete your account any time in the settings

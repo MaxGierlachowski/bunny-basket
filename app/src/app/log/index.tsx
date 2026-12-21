@@ -13,6 +13,7 @@ import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { kcal } from '@/lib/format'
 import { logMeal, rememberFood } from '@/lib/actions'
 import { useFoods, useRecipes, useRows } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** Loggen: search products, recipes and Mahlzeiten, or start the scanner, a photo or plain kcal. */
 export default function LogSheet() {
@@ -61,26 +62,26 @@ export default function LogSheet() {
   }
 
   const ACTIONS: { emoji: EmojiName; label: string; go: () => void }[] = [
-    { emoji: 'package', label: 'Barcode', go: () => router.push({ pathname: '/scan', params: { mode: 'log', slot } }) },
-    { emoji: 'camera-with-flash', label: 'Foto', go: () => router.push({ pathname: '/estimate', params: { slot } }) },
-    { emoji: 'open-book', label: 'Rezept', go: () => setRecipesOnly(true) },
-    { emoji: 'high-voltage', label: 'Nur kcal', go: () => router.push({ pathname: '/log/quick', params: { slot } }) },
+    { emoji: 'package', label: t('Barcode'), go: () => router.push({ pathname: '/scan', params: { mode: 'log', slot } }) },
+    { emoji: 'camera-with-flash', label: t('Foto'), go: () => router.push({ pathname: '/estimate', params: { slot } }) },
+    { emoji: 'open-book', label: t('Rezept'), go: () => setRecipesOnly(true) },
+    { emoji: 'high-voltage', label: t('Nur kcal'), go: () => router.push({ pathname: '/log/quick', params: { slot } }) },
   ]
 
   return (
     <Sheet>
       <Text accessibilityRole="header" className="pt-3 text-center text-[17px] font-semibold text-ink">
-        {slotNames[slot]} loggen
+        {t('{slot} loggen', { slot: slotNames[slot] })}
       </Text>
       <Segmented options={SLOTS.map((s) => ({ value: s, label: slotNames[s] }))} value={slot} onChange={setSlot} />
-      <SearchField value={query} onChangeText={setQuery} placeholder="Produkt, Rezept oder Mahlzeit" />
+      <SearchField value={query} onChangeText={setQuery} placeholder={t('Produkt, Rezept oder Mahlzeit')} />
 
       {results ? (
         <>
           {results.recipes.length ? (
             <Group>
               {results.recipes.map((r) => (
-                <ListRow key={r.id} left={<Emoji name={recipeEmoji(r)} size={28} />} title={r.name} sub={`Rezept · ${kcal(recipePortion(r, foods).kcal)} pro Portion`} onPress={() => openRecipe(r.id, 'rezept')} />
+                <ListRow key={r.id} left={<Emoji name={recipeEmoji(r)} size={28} />} title={r.name} sub={`${t('Rezept')} · ${t('{kcal} pro Portion', { kcal: kcal(recipePortion(r, foods).kcal) })}`} onPress={() => openRecipe(r.id, 'rezept')} />
               ))}
             </Group>
           ) : null}
@@ -98,9 +99,9 @@ export default function LogSheet() {
               ))}
             </Group>
           ) : null}
-          {search.loading ? <Text className="px-1 text-[13px] text-ink-2">Suche auch Markenprodukte …</Text> : null}
-          {recipesOnly && !q ? <Button label="Zurück" variant="plain" small onPress={() => setRecipesOnly(false)} /> : null}
-          {q ? <Button label="Eigenes Produkt anlegen" variant="soft" small onPress={() => router.push({ pathname: '/food/new', params: { name: query.trim(), mode: 'log', slot } })} /> : null}
+          {search.loading ? <Text className="px-1 text-[13px] text-ink-2">{t('Suche auch Markenprodukte …')}</Text> : null}
+          {recipesOnly && !q ? <Button label={t('Zurück')} variant="plain" small onPress={() => setRecipesOnly(false)} /> : null}
+          {q ? <Button label={t('Eigenes Produkt anlegen')} variant="soft" small onPress={() => router.push({ pathname: '/food/new', params: { name: query.trim(), mode: 'log', slot } })} /> : null}
         </>
       ) : (
         <>
@@ -113,7 +114,7 @@ export default function LogSheet() {
             ))}
           </View>
 
-          <SectionHeader title="Eure Mahlzeiten" action={{ label: 'Neue Mahlzeit', onPress: () => router.push('/meal/edit') }} />
+          <SectionHeader title={t('Eure Mahlzeiten')} action={{ label: t('Neue Mahlzeit'), onPress: () => router.push('/meal/edit') }} />
           {meals.length ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-3">
               {meals.map((m) => (
@@ -124,7 +125,7 @@ export default function LogSheet() {
                   </Text>
                   <Text className="text-[13px] text-ink-2">{kcal(nutrientsOf(m.ingredients, foods).kcal)}</Text>
                   <Button
-                    label="+ Loggen"
+                    label={t('+ Loggen')}
                     variant="soft"
                     small
                     onPress={() => {
@@ -136,15 +137,15 @@ export default function LogSheet() {
               ))}
             </ScrollView>
           ) : (
-            <Text className="px-1 text-[15px] text-ink-2">Speichert euer Frühstück oder eure Lieblingsbowl als Mahlzeit, dann reicht ein Tipp.</Text>
+            <Text className="px-1 text-[15px] text-ink-2">{t('Speichert euer Frühstück oder eure Lieblingsbowl als Mahlzeit, dann reicht ein Tipp.')}</Text>
           )}
 
           {recent.length ? (
             <>
-              <SectionHeader title="Zuletzt gegessen" />
+              <SectionHeader title={t('Zuletzt gegessen')} />
               <Group>
                 {recent.map((e) => (
-                  <ListRow key={e.id} title={e.name} sub={e.source === 'produkt' ? `Produkt · ${e.amount ?? 100} g` : e.source === 'rezept' ? 'Rezept' : 'Mahlzeit'} value={kcal(e.kcal)} onPress={() => again(e)} />
+                  <ListRow key={e.id} title={e.name} sub={e.source === 'produkt' ? `${t('Produkt')} · ${e.amount ?? 100} g` : e.source === 'rezept' ? t('Rezept') : t('Mahlzeit')} value={kcal(e.kcal)} onPress={() => again(e)} />
                 ))}
               </Group>
             </>

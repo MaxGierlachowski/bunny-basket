@@ -80,6 +80,7 @@ function Navigation() {
         </Stack.Protected>
         {/* Last, so it is never the fallback screen when a guard hides "/" */}
         <Stack.Screen name="callback" options={{ animation: 'none' }} />
+        <Stack.Screen name="demo" options={{ animation: 'none' }} />
       </Stack>
       <DialogHost />
     </>

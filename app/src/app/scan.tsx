@@ -10,6 +10,7 @@ import { ApiError, api, errorText } from '@/lib/api'
 import { addToList, rememberFood } from '@/lib/actions'
 import { deliverFood } from '@/lib/pick'
 import { alive, useApp } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** Barcode scanner. mode=log opens the amount sheet, pick hands it back (recipe, Mahlzeit), otherwise it goes on the list. */
 export default function Scan() {
@@ -23,7 +24,7 @@ export default function Scan() {
   const onCode = async (code: string) => {
     if (busy.current) return
     busy.current = true
-    setStatus('Suche Produkt …')
+    setStatus(t('Suche Produkt …'))
     setUnknown(null)
     try {
       // Own products with this barcode first, then Open Food Facts.
@@ -40,7 +41,7 @@ export default function Scan() {
       setStatus(`${food.name} ist auf der Liste`)
     } catch (error) {
       const notFound = error instanceof ApiError && error.status === 404
-      setStatus(notFound ? 'Dieses Produkt kennen wir noch nicht.' : errorText(error))
+      setStatus(notFound ? t('Dieses Produkt kennen wir noch nicht.') : errorText(error))
       if (notFound) setUnknown(code)
     }
     setTimeout(() => (busy.current = false), 1500)
@@ -50,10 +51,10 @@ export default function Scan() {
   if (!permission.granted)
     return (
       <View className="flex-1 justify-center gap-4 bg-ground p-6">
-        <Text className="text-center text-[22px] font-bold text-ink">Kamera für den Scanner</Text>
-        <Text className="text-center text-[15px] text-ink-2">Damit Barcodes erkannt werden, braucht Bunny Basket Zugriff auf die Kamera.</Text>
-        <Button label="Kamera erlauben" onPress={requestPermission} />
-        <Button label="Abbrechen" variant="plain" onPress={router.back} />
+        <Text className="text-center text-[22px] font-bold text-ink">{t('Kamera für den Scanner')}</Text>
+        <Text className="text-center text-[15px] text-ink-2">{t('Damit Barcodes erkannt werden, braucht Bunny Basket Zugriff auf die Kamera.')}</Text>
+        <Button label={t('Kamera erlauben')} onPress={requestPermission} />
+        <Button label={t('Abbrechen')} variant="plain" onPress={router.back} />
       </View>
     )
 
@@ -65,18 +66,18 @@ export default function Scan() {
         onBarcodeScanned={({ data }) => onCode(data)}
       />
       <View className="absolute inset-x-0 items-end px-4" style={{ top: insets.top + 8 }}>
-        <IconButton icon={X} label="Schließen" tone="dark" onPress={router.back} />
+        <IconButton icon={X} label={t('Schließen')} tone="dark" onPress={router.back} />
       </View>
       <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
         <View className="h-44 w-72 rounded-3xl border-4 border-white/90" />
       </View>
       <View className="absolute inset-x-4 items-center gap-3 rounded-card bg-black/70 p-4" style={{ bottom: insets.bottom + 16 }}>
         {status?.endsWith('…') ? <ActivityIndicator color="white" /> : null}
-        <Text className="text-center text-[15px] text-white">{status ?? 'Halte den Barcode in den Rahmen'}</Text>
+        <Text className="text-center text-[15px] text-white">{status ?? t('Halte den Barcode in den Rahmen')}</Text>
         {unknown ? (
-          <Button small label="Selbst anlegen" onPress={() => router.replace({ pathname: '/food/new', params: { barcode: unknown, mode: mode ?? 'list', slot } })} />
+          <Button small label={t('Selbst anlegen')} onPress={() => router.replace({ pathname: '/food/new', params: { barcode: unknown, mode: mode ?? 'list', slot } })} />
         ) : null}
-        {mode !== 'log' && mode !== 'pick' && status && !status.endsWith('…') ? <Button small variant="soft" label="Fertig" onPress={router.back} /> : null}
+        {mode !== 'log' && mode !== 'pick' && status && !status.endsWith('…') ? <Button small variant="soft" label={t('Fertig')} onPress={router.back} /> : null}
       </View>
     </View>
   )

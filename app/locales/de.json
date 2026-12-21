@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Bunny Basket nutzt die Kamera, um Barcodes zu scannen und Fotos von Essen zu schätzen.",
+    "NSPhotoLibraryUsageDescription": "Bunny Basket liest ein Foto aus deiner Galerie, wenn du ein Gericht schätzen lassen willst.",
+    "NSMicrophoneUsageDescription": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst."
+  }
+}

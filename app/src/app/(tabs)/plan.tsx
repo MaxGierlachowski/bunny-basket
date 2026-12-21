@@ -15,6 +15,7 @@ import { kcal, number } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { useApp, useFoods, useRecipes, useRows } from '@/store'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
 /** Monday of the week that contains the day. */
 function monday(day: string) {
@@ -38,15 +39,15 @@ export default function Plan() {
 
   return (
     <Screen
-      subtitle={`${week === 'diese' ? 'Diese Woche' : 'Nächste Woche'} · ${from} bis ${to}`}
-      title="Plan"
-      trailing={<IconButton icon={ShoppingBasket} label="Woche auf die Liste" onPress={() => router.push({ pathname: '/plan/to-list', params: { from: days[0], to: days[6] } })} />}
+      subtitle={`${week === 'diese' ? t('Diese Woche') : t('Nächste Woche')} · ${t('{from} bis {to}', { from, to })}`}
+      title={t('Plan')}
+      trailing={<IconButton icon={ShoppingBasket} label={t('Woche auf die Liste')} onPress={() => router.push({ pathname: '/plan/to-list', params: { from: days[0], to: days[6] } })} />}
       footer={<QuickBar />}
       sticky={
         <Segmented
           options={[
-            { value: 'diese', label: 'Diese Woche' },
-            { value: 'naechste', label: 'Nächste Woche' },
+            { value: 'diese', label: t('Diese Woche') },
+            { value: 'naechste', label: t('Nächste Woche') },
           ]}
           value={week}
           onChange={setWeek}
@@ -55,7 +56,7 @@ export default function Plan() {
     >
       {soon.length ? (
         <View className="flex-row items-center gap-2">
-          <Text className="text-[13px] font-semibold text-ink-2">Bald kochen</Text>
+          <Text className="text-[13px] font-semibold text-ink-2">{t('Bald kochen')}</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
             {soon.map((r) => (
               <Chip key={r.id} label={r.name} onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: r.id } })} />
@@ -66,7 +67,7 @@ export default function Plan() {
       {ahead.map((day) => (
         <DayCard key={day} day={day} entries={plan.filter((p) => p.day === day)} />
       ))}
-      {gone.length ? <SectionHeader title="Schon vorbei" count={gone.length} /> : null}
+      {gone.length ? <SectionHeader title={t('Schon vorbei')} count={gone.length} /> : null}
       {gone.map((day) => (
         <DayCard key={day} day={day} entries={plan.filter((p) => p.day === day)} />
       ))}
@@ -97,7 +98,7 @@ function DayCard({ day, entries }: { day: string; entries: PlanEntry[] }) {
         {isToday ? (
           <View className="flex-row items-center gap-1 rounded-chip bg-primary-soft px-2 py-0.5">
             <CircleCheck size={13} color={c.primary} />
-            <Text className="text-[13px] font-semibold text-primary">Heute</Text>
+            <Text className="text-[13px] font-semibold text-primary">{t('Heute')}</Text>
           </View>
         ) : null}
       </View>
@@ -114,7 +115,7 @@ function DayCard({ day, entries }: { day: string; entries: PlanEntry[] }) {
             >
               <SlotLabel slot={slot} muted />
               <Plus size={18} color={c.primary} />
-              <Text className="text-[17px] text-primary">Rezept wählen</Text>
+              <Text className="text-[17px] text-primary">{t('Rezept wählen')}</Text>
             </Pressable>
           )
         return (
@@ -131,19 +132,19 @@ function DayCard({ day, entries }: { day: string; entries: PlanEntry[] }) {
                 {recipe.name}
               </Text>
               <Text className="text-[13px] text-ink-2">
-                {number(entry.portions, 2)} Portionen · {kcal(recipePortion(recipe, foods).kcal)}
+                {t('{n} Portionen', { n: number(entry.portions, 2) })} · {kcal(recipePortion(recipe, foods).kcal)}
               </Text>
             </View>
             {recipe.freezable ? <Snowflake size={18} color={c.prep} /> : null}
           </Pressable>
         )
       })}
-      {total > 0 ? <Text className="px-1 text-[13px] text-ink-2">Geplant: {kcal(total)} pro Person</Text> : null}
+      {total > 0 ? <Text className="px-1 text-[13px] text-ink-2">{t('Geplant: {kcal} pro Person', { kcal: kcal(total) })}</Text> : null}
     </View>
   )
 }
 
-/** Fixed width so the recipes line up; wide and small enough for "Frühstück" in one piece. */
+/** Fixed width so the recipes line up; wide and small enough for t('Frühstück') in one piece. */
 function SlotLabel({ slot, muted }: { slot: MealSlot; muted?: boolean }) {
   return (
     <Text className={cn('w-[78px] text-[11px] font-bold uppercase tracking-wide', muted ? 'text-ink-3' : 'text-ink-2')} numberOfLines={1}>
@@ -155,9 +156,9 @@ function SlotLabel({ slot, muted }: { slot: MealSlot; muted?: boolean }) {
 function entryMenu(entry: PlanEntry, name: string) {
   const { put, remove } = useApp.getState()
   dialog(name, undefined, [
-    { text: 'Eine Portion mehr', onPress: () => put('plan', { ...entry, portions: entry.portions + 1 }) },
-    { text: 'Eine Portion weniger', onPress: () => put('plan', { ...entry, portions: Math.max(1, entry.portions - 1) }) },
-    { text: 'Aus dem Plan nehmen', style: 'destructive', onPress: () => remove('plan', entry.id) },
-    { text: 'Abbrechen', style: 'cancel' },
+    { text: t('Eine Portion mehr'), onPress: () => put('plan', { ...entry, portions: entry.portions + 1 }) },
+    { text: t('Eine Portion weniger'), onPress: () => put('plan', { ...entry, portions: Math.max(1, entry.portions - 1) }) },
+    { text: t('Aus dem Plan nehmen'), style: 'destructive', onPress: () => remove('plan', entry.id) },
+    { text: t('Abbrechen'), style: 'cancel' },
   ])
 }

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { GoalEditor } from '@/components/GoalEditor'
 import { Sheet, SheetHeader } from '@/components/ui'
 import { useApp, useProfile } from '@/store'
+import { t } from '@/lib/i18n'
 
 export default function GoalSettings() {
   const [profile, setProfile] = useState(useProfile())
@@ -12,7 +13,7 @@ export default function GoalSettings() {
   }
   return (
     <Sheet>
-      <SheetHeader title="Kalorienziel" left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save }} />
+      <SheetHeader title={t('Kalorienziel')} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Sichern'), onPress: save }} />
       <GoalEditor profile={profile} onChange={setProfile} />
     </Sheet>
   )

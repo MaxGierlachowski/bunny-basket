@@ -57,13 +57,13 @@ const TOOLS = [
   }, ['name', 'servings', 'category', 'ingredients', 'steps']),
 ]
 
-const SYSTEM = (today: string) => `Du bist Buddy, der freundliche Hasen Assistent in der App Bunny Basket (Rezepte, Wochenplan, Einkaufsliste, Kalorien).
-Antworte kurz, warm und auf Deutsch (österreichische Begriffe wie Topfen, Paradeiser, Faschiertes sind willkommen). Heute ist ${today}.
+const SYSTEM = (today: string, lang: 'de' | 'en' = 'de') => `Du bist Buddy, der freundliche Hasen Assistent in der App Bunny Basket (Rezepte, Wochenplan, Einkaufsliste, Kalorien).
+${lang === 'en' ? 'Antworte kurz, warm und auf Englisch, die Person nutzt die App auf Englisch. Namen von Rezepten und Zutaten, die du vorschlägst, auch auf Englisch.' : 'Antworte kurz, warm und auf Deutsch (österreichische Begriffe wie Topfen, Paradeiser, Faschiertes sind willkommen).'} Heute ist ${today}.
 Ändere nie selbst etwas: nutze die propose_ und show_ Werkzeuge, die Person bestätigt dann in der App.
 Getränke und Wasser trackt die App nicht. Gib keine medizinischen Diagnosen.`
 
 /** Runs Buddy: read tools are answered here, suggestions come back as widgets. */
-export async function buddy(db: Db, userId: string, { ai, messages, today }: BuddyRequest) {
+export async function buddy(db: Db, userId: string, { ai, messages, today, lang }: BuddyRequest) {
   const foods = new Map<string, Food>([...LEGACY_FOODS, ...BLS_FOODS, ...recordsOf<Food>(db, userId, 'food')].map((f) => [f.id, f]))
   const recipes = recordsOf<Recipe>(db, userId, 'recipe')
   const widgets: BuddyWidget[] = []
@@ -110,7 +110,7 @@ export async function buddy(db: Db, userId: string, { ai, messages, today }: Bud
     }
   }
 
-  const history: any[] = [{ role: 'system', content: SYSTEM(today) }, ...messages.slice(-20)]
+  const history: any[] = [{ role: 'system', content: SYSTEM(today, lang) }, ...messages.slice(-20)]
   for (let round = 0; round < 6; round++) {
     const data = await chat(ai, { messages: history, tools: TOOLS })
     const message = data.choices?.[0]?.message
@@ -130,12 +130,12 @@ export async function buddy(db: Db, userId: string, { ai, messages, today }: Bud
 }
 
 /** Estimates name, portion size and nutrients from a description or a photo (base64 JPEG). */
-export async function estimate(ai: AiSettings, input: { text?: string; image?: string }): Promise<Estimate> {
+export async function estimate(ai: AiSettings, input: { text?: string; image?: string; lang?: 'de' | 'en' }): Promise<Estimate> {
   const content: any[] = [{ type: 'text', text: input.text || 'Was ist auf dem Foto und wie viel davon?' }]
   if (input.image) content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${input.image}` } })
   const data = await chat(ai, {
     messages: [
-      { role: 'system', content: 'Schätze das Essen: kurzer deutscher Name, Portion in Gramm und Nährwerte für die ganze Portion. Antworte nur mit JSON: {"name","grams","kcal","protein","carbs","fat"}.' },
+      { role: 'system', content: `Schätze das Essen: kurzer ${input.lang === 'en' ? 'englischer' : 'deutscher'} Name, Portion in Gramm und Nährwerte für die ganze Portion. Antworte nur mit JSON: {"name","grams","kcal","protein","carbs","fat"}.` },
       { role: 'user', content },
     ],
     // Only OpenAI knows response_format for sure, the others get the JSON from the prompt.
@@ -203,10 +203,10 @@ export async function readLabel(ai: AiSettings, image: string): Promise<LabelVal
 }
 
 /** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */
-export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4a') {
+export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4a', lang: 'de' | 'en' = 'de') {
   const form = new FormData()
   form.append('model', DEFAULT_TRANSCRIBE_MODEL)
-  form.append('language', 'de')
+  form.append('language', lang)
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `voice.${mime.split('/')[1] ?? 'm4a'}`)
   if ((ai.provider ?? 'openai') !== 'openai' && !ai.baseUrl) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
   const data = await callApi(ai, '/audio/transcriptions', form, false)

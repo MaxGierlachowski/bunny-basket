@@ -8,6 +8,7 @@ import { logMeal, logRecipe } from '@/lib/actions'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { grams, number } from '@/lib/format'
 import { useApp, useFoods, useRecipes } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** Mahlzeit or recipe loggen: portions (for me), slot, and what is in it. */
 export default function LogRecipe() {
@@ -31,17 +32,17 @@ export default function LogRecipe() {
 
   return (
     <Sheet>
-      <SheetHeader title={item.name} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Loggen', onPress: done }} />
+      <SheetHeader title={item.name} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Loggen'), onPress: done }} />
       <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-        <Text className="text-[17px] text-ink">Deine Portion</Text>
+        <Text className="text-[17px] text-ink">{t('Deine Portion')}</Text>
         <Stepper value={portions} onChange={setPortions} step={0.25} min={0.25} max={6} format={(v) => number(v, 2)} />
       </View>
       <Card className="flex-row justify-around">
         {[
           [number(n.kcal), 'kcal'],
-          [`${n.protein} g`, 'Eiweiß'],
-          [`${n.carbs} g`, 'Kohlenhydr.'],
-          [`${n.fat} g`, 'Fett'],
+          [`${n.protein} g`, t('Eiweiß')],
+          [`${n.carbs} g`, t('Kohlenhydr.')],
+          [`${n.fat} g`, t('Fett')],
         ].map(([value, label]) => (
           <View key={label} className="items-center">
             <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -55,7 +56,7 @@ export default function LogRecipe() {
           <ListRow key={i.foodId} title={foods.get(i.foodId)?.name ?? i.foodId} value={grams(Math.round(i.grams * per * portions))} />
         ))}
       </Group>
-      <Button label={`${number(n.kcal)} kcal loggen`} onPress={done} />
+      <Button label={t('{kcal} kcal loggen', { kcal: number(n.kcal) })} onPress={done} />
     </Sheet>
   )
 }

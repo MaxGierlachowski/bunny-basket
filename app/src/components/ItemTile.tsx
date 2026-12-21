@@ -5,6 +5,7 @@ import { foodEmoji } from '@/data/art'
 import { cn } from '@/lib/utils'
 import { useThemeColors } from '@/theme/colors'
 import { Emoji } from './Emoji'
+import { t } from '@/lib/i18n'
 
 export type TileState = 'open' | 'cart' | 'catalog' | 'recipe' | 'partner'
 
@@ -19,7 +20,7 @@ export function ItemTile({ name, department, qty, state, size, onPress, onLongPr
       accessibilityRole="button"
       accessibilityLabel={`${name}${qty ? `, ${qty}` : ''}`}
       accessibilityState={{ checked: state === 'cart' }}
-      accessibilityHint={state === 'catalog' ? 'Auf die Liste' : state === 'cart' ? 'Zurück auf die Liste' : 'In den Wagen'}
+      accessibilityHint={state === 'catalog' ? t('Auf die Liste') : state === 'cart' ? t('Zurück auf die Liste') : t('In den Wagen')}
       style={[{ width: size, height: size }, state === 'partner' && { borderWidth: 2, borderColor: c.personDiana }]}
       className={cn(
         'items-center justify-center gap-0.5 rounded-tile px-1 active:opacity-75',

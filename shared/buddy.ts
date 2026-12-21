@@ -33,7 +33,8 @@ export type BuddyWidget =
   | { type: 'log'; entry: Nutrients & { name: string; slot: MealSlot; day: string } }
   | { type: 'recipe'; recipe: { name: string; servings: number; category: RecipeCategory; ingredients: string[]; steps: string[] } }
 
-export type BuddyRequest = { ai: AiSettings; messages: ChatMessage[]; today: string }
+/** lang: the app's language; Buddy answers in it (German when missing, for older apps). */
+export type BuddyRequest = { ai: AiSettings; messages: ChatMessage[]; today: string; lang?: 'de' | 'en' }
 export type BuddyResponse = { reply: string; widgets: BuddyWidget[] }
 
 export type Estimate = Nutrients & { name: string; grams: number }

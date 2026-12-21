@@ -10,6 +10,7 @@ import { IngredientEditor } from '@/components/IngredientEditor'
 import { Button, KeyboardSafe, SheetHeader, TextField } from '@/components/ui'
 import { number } from '@/lib/format'
 import { newId, useApp, useFoods } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** Mahlzeit: a fixed set of ingredients per portion, e.g. the Frühstücksburrito. One tap logs it. */
 export default function EditMeal() {
@@ -25,10 +26,10 @@ export default function EditMeal() {
     router.back()
   }
   const remove = () =>
-    dialog('Mahlzeit löschen?', meal.name, [
-      { text: 'Abbrechen', style: 'cancel' },
+    dialog(t('Mahlzeit löschen?'), meal.name, [
+      { text: t('Abbrechen'), style: 'cancel' },
       {
-        text: 'Löschen',
+        text: t('Löschen'),
         style: 'destructive',
         onPress: () => {
           useApp.getState().remove('meal', meal.id)
@@ -40,19 +41,19 @@ export default function EditMeal() {
   return (
     <KeyboardSafe className="bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
-        <SheetHeader title={existing ? 'Mahlzeit bearbeiten' : 'Neue Mahlzeit'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !meal.name.trim() || !meal.ingredients.length }} />
+        <SheetHeader title={existing ? t('Mahlzeit bearbeiten') : t('Neue Mahlzeit')} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Sichern'), onPress: save, disabled: !meal.name.trim() || !meal.ingredients.length }} />
       </View>
       <ScrollView contentContainerClassName="gap-4 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-        <TextField label="Name" value={meal.name} onChangeText={(name) => setMeal({ ...meal, name })} placeholder="z.B. Frühstücksburrito" autoFocus={!existing} />
+        <TextField label={t('Name')} value={meal.name} onChangeText={(name) => setMeal({ ...meal, name })} placeholder={t('z.B. Frühstücksburrito')} autoFocus={!existing} />
         <EmojiPicker value={meal.emoji ?? 'burrito'} onChange={(emoji) => setMeal({ ...meal, emoji })} />
-        <Text className="px-1 text-[13px] font-semibold text-ink-2">ZUTATEN FÜR EINE PORTION</Text>
+        <Text className="px-1 text-[13px] font-semibold text-ink-2">{t('ZUTATEN FÜR EINE PORTION')}</Text>
         <IngredientEditor value={meal.ingredients} onChange={(ingredients) => setMeal({ ...meal, ingredients })} />
         <View className="flex-row justify-around rounded-card bg-surface p-4">
           {[
             [number(n.kcal), 'kcal'],
-            [`${n.protein} g`, 'Eiweiß'],
-            [`${n.carbs} g`, 'Kohlenhydr.'],
-            [`${n.fat} g`, 'Fett'],
+            [`${n.protein} g`, t('Eiweiß')],
+            [`${n.carbs} g`, t('Kohlenhydr.')],
+            [`${n.fat} g`, t('Fett')],
           ].map(([value, label]) => (
             <View key={label} className="items-center">
               <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -60,7 +61,7 @@ export default function EditMeal() {
             </View>
           ))}
         </View>
-        {existing ? <Button label="Mahlzeit löschen" variant="danger" onPress={remove} /> : null}
+        {existing ? <Button label={t('Mahlzeit löschen')} variant="danger" onPress={remove} /> : null}
       </ScrollView>
     </KeyboardSafe>
   )
