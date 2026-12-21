@@ -443,6 +443,7 @@ export const EN: Record<string, string> = {
   "{n} Zutaten": "{n} ingredients",
   "{n} Zutaten auf der Liste": "{n} ingredients on the list",
   "{slot} loggen": "Log {slot}",
+  "{slot} vergessen?": "{slot}: forgot to log?",
   "{what} braucht einen KI-Schlüssel": "{what} needs an AI key",
   "Ändern": "Change",
   "Über Nacht": "Overnight",
