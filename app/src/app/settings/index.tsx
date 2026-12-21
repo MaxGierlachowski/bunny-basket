@@ -70,6 +70,7 @@ export default function Settings() {
         <ListRow title="Supermarkt" value={store.name} onPress={() => router.push('/settings/store')} />
         <ListRow title="Buddy und KI" value={settings.ai.connected ? 'Verbunden' : 'Aus'} onPress={() => router.push('/settings/ai')} />
         <ListRow title={healthName} value={settings.health ? 'Verbunden' : 'Aus'} onPress={() => router.push('/settings/health')} />
+        <ListRow title="API" sub="Einkaufsliste mit Bring oder Keep abgleichen" onPress={() => router.push('/settings/api')} />
       </Group>
       <Text className="px-1 pt-2 text-[13px] font-semibold text-ink-2">DARSTELLUNG</Text>
       <Segmented<Appearance>
