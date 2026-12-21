@@ -102,7 +102,7 @@ export default function Today() {
         <Card className="flex-row items-center gap-3 bg-primary-soft">
           <Bunny pose="sleepy" size={48} />
           <View className="flex-1">
-            <Text className="text-[15px] font-semibold text-ink">{slotNames[missing]} vergessen?</Text>
+            <Text className="text-[15px] font-semibold text-ink">{t('{slot} vergessen?', { slot: slotNames[missing] })}</Text>
             <Text className="text-[13px] text-ink-2">{t('Trag es schnell nach, dann stimmt die Bilanz.')}</Text>
           </View>
           <Button label={t('Nachtragen')} small onPress={() => router.push({ pathname: '/log', params: { slot: missing } })} />
