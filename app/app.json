@@ -8,7 +8,7 @@
     "scheme": "bunnybasket",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "app.bunnybasket",
+      "bundleIdentifier": "io.mxgi.bunnybasket",
       "supportsTablet": false,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
@@ -19,7 +19,7 @@
       "buildNumber": "1"
     },
     "android": {
-      "package": "app.bunnybasket",
+      "package": "io.mxgi.bunnybasket",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#E3F0E6",
