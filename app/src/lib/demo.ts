@@ -26,7 +26,7 @@ type Spec = { id: string; de: string; en: string; servings: number; category: Re
 
 const RECIPES: Spec[] = [
   {
-    id: 'demo-overnight-oats', de: 'Overnight Oats mit Beeren', en: 'Overnight oats with berries', servings: 1, category: 'fruehstueck', minutes: 5, emoji: '🥣', favorite: true,
+    id: 'demo-overnight-oats', de: 'Overnight Oats mit Beeren', en: 'Overnight oats with berries', servings: 1, category: 'fruehstueck', minutes: 5, emoji: 'bowl-with-spoon', favorite: true,
     ingredients: [['haferflocken', 60], ['skyr', 150], ['beeren-tk', 100], ['honig', 10]],
     steps: [
       ['Haferflocken, Skyr und einen Schuss Wasser in ein Glas geben und verrühren.', 'Stir oats, skyr and a splash of water together in a jar.'],
@@ -35,7 +35,7 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-linsencurry', de: 'Rotes Linsencurry', en: 'Red lentil curry', servings: 4, category: 'alltag', minutes: 30, emoji: '🍛', favorite: true,
+    id: 'demo-linsencurry', de: 'Rotes Linsencurry', en: 'Red lentil curry', servings: 4, category: 'alltag', minutes: 30, emoji: 'curry-rice', favorite: true,
     ingredients: [['rote-linsen', 250], ['kokosmilch', 400], ['zwiebeln', 150], ['gehackte-tomaten', 400], ['ingwer', 20], ['curry-pulver', 10], ['reis', 250]],
     steps: [
       ['Zwiebel und Ingwer fein hacken und in etwas Öl anschwitzen.', 'Finely chop the onion and ginger and soften them in a little oil.'],
@@ -45,7 +45,7 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-chili', de: 'Chili sin Carne', en: 'Chili sin carne', servings: 8, category: 'prep', minutes: 45, emoji: '🌶️', freezable: true,
+    id: 'demo-chili', de: 'Chili sin Carne', en: 'Chili sin carne', servings: 8, category: 'prep', minutes: 45, emoji: 'pot-of-food', freezable: true,
     ingredients: [['kidneybohnen', 800], ['mais', 300], ['paprika', 400], ['zwiebeln', 300], ['passierte-tomaten', 1000], ['paprikapulver', 10], ['reis', 500]],
     steps: [
       ['Zwiebeln und Paprika würfeln und in einem großen Topf anbraten.', 'Dice the onions and peppers and fry them in a large pot.'],
@@ -55,7 +55,7 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-burrito', de: 'Frühstücksburrito', en: 'Breakfast burrito', servings: 2, category: 'fruehstueck', minutes: 15, emoji: '🌯',
+    id: 'demo-burrito', de: 'Frühstücksburrito', en: 'Breakfast burrito', servings: 2, category: 'fruehstueck', minutes: 15, emoji: 'burrito',
     ingredients: [['weizentortillas', 120], ['eier', 240], ['kidneybohnen', 100], ['gouda', 40], ['paprika', 80]],
     steps: [
       ['Eier verquirlen und in der Pfanne zu Rührei stocken lassen.', 'Whisk the eggs and scramble them in a pan.'],
@@ -64,7 +64,7 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-pasta', de: 'Pasta mit Pesto und Tomaten', en: 'Pasta with pesto and tomatoes', servings: 2, category: 'alltag', minutes: 15, emoji: '🍝',
+    id: 'demo-pasta', de: 'Pasta mit Pesto und Tomaten', en: 'Pasta with pesto and tomatoes', servings: 2, category: 'alltag', minutes: 15, emoji: 'spaghetti',
     ingredients: [['spaghetti', 200], ['pesto', 80], ['cherrytomaten', 200], ['parmesan', 30]],
     steps: [
       ['Spaghetti in Salzwasser bissfest kochen.', 'Cook the spaghetti al dente in salted water.'],
@@ -73,7 +73,7 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-bowl', de: 'Hühner Reis Bowl', en: 'Chicken rice bowl', servings: 4, category: 'prep', minutes: 35, emoji: '🍱',
+    id: 'demo-bowl', de: 'Hühner Reis Bowl', en: 'Chicken rice bowl', servings: 4, category: 'prep', minutes: 35, emoji: 'bento-box',
     ingredients: [['huehnerbrust', 600], ['basmatireis', 300], ['brokkoli', 500], ['karotten', 200], ['sojasauce', 40]],
     steps: [
       ['Reis nach Packung kochen.', 'Cook the rice as the pack says.'],
@@ -83,12 +83,12 @@ const RECIPES: Spec[] = [
     ],
   },
   {
-    id: 'demo-topfen', de: 'Topfen mit Beeren', en: 'Quark with berries', servings: 1, category: 'snack', minutes: 3, emoji: '🫐',
+    id: 'demo-topfen', de: 'Topfen mit Beeren', en: 'Quark with berries', servings: 1, category: 'snack', minutes: 3, emoji: 'blueberries',
     ingredients: [['magertopfen', 200], ['beeren-tk', 100], ['walnuesse', 15]],
     steps: [['Topfen glatt rühren, Beeren und gehackte Walnüsse darüber geben.', 'Stir the quark smooth and top with berries and chopped walnuts.']],
   },
   {
-    id: 'demo-ofengemuese', de: 'Ofengemüse mit Feta', en: 'Roast vegetables with feta', servings: 2, category: 'alltag', minutes: 40, emoji: '🥔',
+    id: 'demo-ofengemuese', de: 'Ofengemüse mit Feta', en: 'Roast vegetables with feta', servings: 2, category: 'alltag', minutes: 40, emoji: 'shallow-pan-of-food',
     ingredients: [['kartoffeln', 500], ['zucchini', 250], ['paprika', 200], ['rote-zwiebeln', 100], ['feta', 150], ['olivenoel', 20]],
     steps: [
       ['Ofen auf 200 °C vorheizen.', 'Heat the oven to 200 °C.'],
@@ -142,7 +142,7 @@ export function startDemo() {
     item('zwiebeln', 'obst-gemuese', 'Zwiebeln', 'Onions', { done: true, doneAt: new Date().toISOString() }),
   ]
 
-  const meal: Meal = { id: 'demo-meal-muesli', name: L('Müsli mit Banane', 'Muesli with banana'), emoji: '🍌', ingredients: [{ foodId: 'haferflocken', grams: 60 }, { foodId: 'milch', grams: 200 }, { foodId: 'bananen', grams: 120 }] }
+  const meal: Meal = { id: 'demo-meal-muesli', name: L('Müsli mit Banane', 'Muesli with banana'), emoji: 'banana', ingredients: [{ foodId: 'haferflocken', grams: 60 }, { foodId: 'milch', grams: 200 }, { foodId: 'bananen', grams: 120 }] }
 
   const log: LogEntry[] = []
   const entry = (d: string, slot: MealSlot, recipeId: string, portions: number, i: number) => {
