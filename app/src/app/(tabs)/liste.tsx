@@ -15,6 +15,7 @@ import { dialog } from '@/lib/dialog'
 import { useFoodSearch } from '@/lib/foodSearch'
 import { departmentNames, grams } from '@/lib/format'
 import { alive, useApp, useFoods, useHousehold, useRows } from '@/store'
+import { t } from '@/lib/i18n'
 
 const STAPLES = ['milch', 'eier', 'butter', 'mischbrot', 'bananen', 'aepfel', 'tomaten', 'gurke', 'zwiebeln', 'joghurt-natur', 'gouda', 'kuechenrolle']
 
@@ -54,15 +55,15 @@ export default function List() {
   }
 
   const more = () =>
-    dialog('Liste', undefined, [
+    dialog(t('Liste'), undefined, [
       { text: `Supermarkt: ${store.name}`, onPress: () => router.push('/settings/store') },
-      { text: 'Erledigte entfernen', onPress: () => inCart.forEach((i) => useApp.getState().remove('list', i.id)) },
+      { text: t('Erledigte entfernen'), onPress: () => inCart.forEach((i) => useApp.getState().remove('list', i.id)) },
       {
-        text: 'Liste leeren',
+        text: t('Liste leeren'),
         style: 'destructive',
         onPress: () => alive(useApp.getState().list).forEach((i) => useApp.getState().remove('list', i.id)),
       },
-      { text: 'Abbrechen', style: 'cancel' },
+      { text: t('Abbrechen'), style: 'cancel' },
     ])
 
   const share = () => Share.share({ message: sections.map(([d, list]) => `${departmentNames[d]}\n${list.map((i) => `• ${i.name}${qtyOf(i) ? ` (${qtyOf(i)})` : ''}`).join('\n')}`).join('\n\n') })
@@ -70,15 +71,15 @@ export default function List() {
   return (
     <Screen
       subtitle={`${store.name} · ${open.length} offen`}
-      title="Liste"
+      title={t('Liste')}
       trailing={
         <>
-          <IconButton icon={ShareIcon} label="Liste teilen" onPress={share} />
-          <IconButton icon={Ellipsis} label="Mehr" onPress={more} />
+          <IconButton icon={ShareIcon} label={t('Liste teilen')} onPress={share} />
+          <IconButton icon={Ellipsis} label={t('Mehr')} onPress={more} />
         </>
       }
       footer={<QuickBar progress={inCart.length ? { done: inCart.length, total: items.length } : undefined} />}
-      sticky={<SearchField value={query} onChangeText={setQuery} placeholder="Was brauchst du?" onSubmit={() => q && add(results[0] ?? { name: query.trim(), department: 'sonstiges' })} />}
+      sticky={<SearchField value={query} onChangeText={setQuery} placeholder={t('Was brauchst du?')} onSubmit={() => q && add(results[0] ?? { name: query.trim(), department: 'sonstiges' })} />}
     >
 
       {q ? (
@@ -87,11 +88,11 @@ export default function List() {
             const onList = open.find((i) => i.id === food.id)
             return <ItemTile key={food.id} name={shortName(food)} qty={food.brand} department={food.department} size={tile} state={onList ? 'open' : 'catalog'} onPress={() => add(food)} />
           })}
-          {!results.some((f) => shortName(f).toLowerCase() === q) ? <ItemTile name={query.trim()} department="sonstiges" qty="Eigenes" size={tile} state="catalog" onPress={() => add({ name: query.trim(), department: 'sonstiges' })} /> : null}
+          {!results.some((f) => shortName(f).toLowerCase() === q) ? <ItemTile name={query.trim()} department="sonstiges" qty={t('Eigenes')} size={tile} state="catalog" onPress={() => add({ name: query.trim(), department: 'sonstiges' })} /> : null}
         </View>
       ) : null}
 
-      {!q && items.length === 0 ? <EmptyState pose="basket" title="Die Liste ist leer" text="Tipp oben, was ihr braucht, oder schick die Zutaten vom Wochenplan hierher." /> : null}
+      {!q && items.length === 0 ? <EmptyState pose="basket" title={t('Die Liste ist leer')} text={t('Tipp oben, was ihr braucht, oder schick die Zutaten vom Wochenplan hierher.')} /> : null}
 
       {!q &&
         sections.map(([department, list]) => (
@@ -107,19 +108,19 @@ export default function List() {
 
       {!q && inCart.length ? (
         <View className="gap-1.5">
-          <SectionHeader title="Im Wagen" count={inCart.length} />
+          <SectionHeader title={t('Im Wagen')} count={inCart.length} />
           <View className="flex-row flex-wrap gap-2">
             {inCart.map((item) => (
               <ItemTile key={item.id} name={item.name} department={item.department} qty={qtyOf(item)} size={tile} state="cart" onPress={() => toggleItem(item)} />
             ))}
           </View>
-          <Button label="Einkauf fertig" onPress={() => router.push('/list/done')} className="mt-2" />
+          <Button label={t('Einkauf fertig')} onPress={() => router.push('/list/done')} className="mt-2" />
         </View>
       ) : null}
 
       {!q && staples.length ? (
         <View className="gap-1.5">
-          <SectionHeader title="Oft gebraucht" />
+          <SectionHeader title={t('Oft gebraucht')} />
           <View className="flex-row flex-wrap gap-2">
             {staples.map((food) => (
               <ItemTile key={food!.id} name={food!.name} department={food!.department} size={tile} state="catalog" onPress={() => add(food!)} />
@@ -127,7 +128,7 @@ export default function List() {
           </View>
         </View>
       ) : null}
-      <Text className="px-1 pt-2 text-[13px] text-ink-3">Tippen legt es in den Wagen. Lange drücken zum Bearbeiten.</Text>
+      <Text className="px-1 pt-2 text-[13px] text-ink-3">{t('Tippen legt es in den Wagen. Lange drücken zum Bearbeiten.')}</Text>
     </Screen>
   )
 }

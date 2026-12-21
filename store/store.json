@@ -1,0 +1,24 @@
+{
+  "privacyUrl": "https://maxgierlachowski.github.io/bunny-basket/privacy.html",
+  "supportUrl": "https://maxgierlachowski.github.io/bunny-basket/",
+  "marketingUrl": "https://maxgierlachowski.github.io/bunny-basket/",
+  "ios": {
+    "locales": [
+      "de-DE",
+      "en-US"
+    ],
+    "screenshotDisplayType": "APP_IPHONE_67",
+    "review": {
+      "firstName": "Maximilian",
+      "lastName": "Gierlachowski",
+      "email": "play-store@alias.mxgi.io"
+    }
+  },
+  "android": {
+    "locales": [
+      "de-DE",
+      "en-US"
+    ],
+    "contactEmail": "play-store@alias.mxgi.io"
+  }
+}

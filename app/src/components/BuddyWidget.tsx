@@ -9,6 +9,7 @@ import { addToList, ingredientsFromItems, logEstimate, planRecipe, planToList, s
 import { relativeDay, slotNames } from '@/lib/days'
 import { number } from '@/lib/format'
 import { newId, useFoods, useRecipes } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** A suggestion inside the chat. Nothing changes until the person taps its button. */
 export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
@@ -55,9 +56,9 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
       <Card className="gap-2">
         <Text className="text-[15px] font-semibold text-ink">{recipe.name}</Text>
         <Text className="text-[13px] text-ink-2">
-          {relativeDay(widget.day)}, {slotNames[widget.slot]} · {number(widget.portions, 1)} Portionen{widget.addToList ? ' · Zutaten auf die Liste' : ''}
+          {relativeDay(widget.day)}, {slotNames[widget.slot]} · {t('{n} Portionen', { n: number(widget.portions, 1) })}{widget.addToList ? ` · ${t('Zutaten auf die Liste')}` : ''}
         </Text>
-        {action('Einplanen', 'Eingeplant', () => {
+        {action(t('Einplanen'), t('Eingeplant'), () => {
           planRecipe(recipe.id, widget.day, widget.slot, widget.portions)
           if (widget.addToList) planToList([entry], recipes, foods)
         })}
@@ -74,7 +75,7 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
             {item.grams ? ` (${item.grams} g)` : ''}
           </Text>
         ))}
-        {action('Auf die Liste', 'Auf der Liste', () =>
+        {action(t('Auf die Liste'), t('Auf der Liste'), () =>
           addToList(
             widget.items.map((item) => {
               const food = matchFood(item.name)
@@ -91,9 +92,9 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
       <Card className="gap-2">
         <Text className="text-[15px] font-semibold text-ink">{name}</Text>
         <Text className="text-[13px] text-ink-2">
-          {number(n.kcal)} kcal · E {number(n.protein)} g · K {number(n.carbs)} g · F {number(n.fat)} g · {slotNames[slot]}
+          {number(n.kcal)} kcal · {t('E@@macro')} {number(n.protein)} g · {t('K@@macro')} {number(n.carbs)} g · {t('F@@macro')} {number(n.fat)} g · {slotNames[slot]}
         </Text>
-        {action('Loggen', 'Geloggt', () => logEstimate(name, n, slot, day))}
+        {action(t('Loggen'), t('Geloggt'), () => logEstimate(name, n, slot, day))}
       </Card>
     )
   }
@@ -103,9 +104,9 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
     <Card className="gap-2">
       <Text className="text-[15px] font-semibold text-ink">{recipe.name}</Text>
       <Text className="text-[13px] text-ink-2" numberOfLines={3}>
-        {recipe.servings} Portionen · {recipe.ingredients.join(', ')}
+        {t('{n} Portionen', { n: recipe.servings })} · {recipe.ingredients.join(', ')}
       </Text>
-      {action('Als Rezept speichern', 'Gespeichert', () => {
+      {action(t('Als Rezept speichern'), t('Gespeichert'), () => {
         const id = newId()
         saveRecipe({ id, name: recipe.name, servings: recipe.servings, category: recipe.category, steps: recipe.steps, ingredients: ingredientsFromItems(recipe.ingredients.map(itemFromLine), foods) })
         router.push({ pathname: '/recipe/[id]', params: { id } })

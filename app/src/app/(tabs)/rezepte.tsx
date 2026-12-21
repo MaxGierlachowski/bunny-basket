@@ -13,22 +13,23 @@ import { kcal } from '@/lib/format'
 import { newMenu } from '@/lib/menus'
 import { useApp, useFoods, useRows } from '@/store'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
 type Tab = 'meine' | 'entdecken' | 'prep' | 'mahlzeiten'
 type Filter = 'alle' | 'schnell' | 'favoriten' | 'fruehstueck' | 'snack'
 
 const FILTERS: { value: Filter; label: string; test: (r: Recipe) => boolean }[] = [
-  { value: 'alle', label: 'Alle', test: () => true },
-  { value: 'schnell', label: 'Unter 30 Min', test: (r) => !!r.minutes && r.minutes <= 30 },
-  { value: 'favoriten', label: 'Favoriten', test: (r) => !!r.favorite },
-  { value: 'fruehstueck', label: 'Frühstück', test: (r) => r.category === 'fruehstueck' },
-  { value: 'snack', label: 'Snacks', test: (r) => r.category === 'snack' },
+  { value: 'alle', label: t('Alle'), test: () => true },
+  { value: 'schnell', label: t('Unter 30 Min'), test: (r) => !!r.minutes && r.minutes <= 30 },
+  { value: 'favoriten', label: t('Favoriten'), test: (r) => !!r.favorite },
+  { value: 'fruehstueck', label: t('Frühstück'), test: (r) => r.category === 'fruehstueck' },
+  { value: 'snack', label: t('Snacks'), test: (r) => r.category === 'snack' },
 ]
 
 export default function Recipes() {
   const params = useLocalSearchParams<{ tab?: Tab }>()
   const [tab, setTab] = useState<Tab>(params.tab ?? 'meine')
-  // "Alle" on Heute opens this tab with tab=entdecken, also when the screen is already mounted.
+  // 'Alle' on Heute opens this tab with tab=entdecken, also when the screen is already mounted.
   const [asked, setAsked] = useState(params.tab)
   if (params.tab !== asked) {
     setAsked(params.tab)
@@ -52,19 +53,19 @@ export default function Recipes() {
 
   return (
     <Screen
-      subtitle={`${all.length} Rezepte · ${all.filter((r) => r.category === 'prep').length} Prep`}
-      title="Rezepte"
-      trailing={<IconButton icon={Plus} label="Neu" onPress={newMenu} />}
+      subtitle={t('{n} Rezepte · {prep} Prep', { n: all.length, prep: all.filter((r) => r.category === 'prep').length })}
+      title={t('Rezepte')}
+      trailing={<IconButton icon={Plus} label={t('Neu')} onPress={newMenu} />}
       footer={<QuickBar />}
       sticky={
         <>
-          <SearchField value={query} onChangeText={setQuery} placeholder={tab === 'entdecken' ? 'Neue Rezepte suchen' : 'Titel oder Zutat'} />
+          <SearchField value={query} onChangeText={setQuery} placeholder={tab === 'entdecken' ? t('Neue Rezepte suchen') : t('Titel oder Zutat')} />
           <Segmented
             options={[
-              { value: 'meine', label: 'Meine' },
-              { value: 'entdecken', label: 'Entdecken' },
-              { value: 'prep', label: 'Prep' },
-              { value: 'mahlzeiten', label: 'Mahlzeiten' },
+              { value: 'meine', label: t('Meine') },
+              { value: 'entdecken', label: t('Entdecken') },
+              { value: 'prep', label: t('Prep') },
+              { value: 'mahlzeiten', label: t('Mahlzeiten') },
             ]}
             value={tab}
             onChange={setTab}
@@ -90,7 +91,7 @@ export default function Recipes() {
               ))}
           </Group>
         ) : (
-          <EmptyState pose="eating" title="Noch keine Mahlzeiten" text="Mahlzeiten sind feste Zutaten pro Portion, zum Beispiel euer Frühstücksburrito. Ein Tipp und sie sind geloggt." action={{ label: 'Mahlzeit anlegen', onPress: () => router.push('/meal/edit') }} />
+          <EmptyState pose="eating" title={t('Noch keine Mahlzeiten')} text={t('Mahlzeiten sind feste Zutaten pro Portion, zum Beispiel euer Frühstücksburrito. Ein Tipp und sie sind geloggt.')} action={{ label: t('Mahlzeit anlegen'), onPress: () => router.push('/meal/edit') }} />
         )
       ) : (
         <>
@@ -108,9 +109,9 @@ export default function Recipes() {
           ) : (
             <EmptyState
               pose="chef"
-              title={all.length ? 'Nichts gefunden' : 'Noch keine Rezepte'}
-              text="Stöbere bei Entdecken, importiere ein Rezept aus einem Link oder leg ein eigenes an."
-              action={{ label: 'Rezepte entdecken', onPress: () => setTab('entdecken') }}
+              title={all.length ? t('Nichts gefunden') : t('Noch keine Rezepte')}
+              text={t('Stöbere bei Entdecken, importiere ein Rezept aus einem Link oder leg ein eigenes an.')}
+              action={{ label: t('Rezepte entdecken'), onPress: () => setTab('entdecken') }}
             />
           )}
         </>
@@ -130,11 +131,11 @@ function RecipeCard({ recipe, kcalPerPortion, size }: { recipe: Recipe; kcalPerP
     >
       <View>
         <DishTile recipe={recipe} size={size} />
-        <View className="absolute left-2 top-2 flex-row gap-1">{recipe.category === 'prep' ? <Badge label="Prep" tone="prep" icon={CookingPot} /> : null}</View>
+        <View className="absolute left-2 top-2 flex-row gap-1">{recipe.category === 'prep' ? <Badge label={t('Prep')} tone="prep" icon={CookingPot} /> : null}</View>
         <Pressable
           onPress={() => put('recipe', { ...recipe, favorite: !recipe.favorite })}
           accessibilityRole="button"
-          accessibilityLabel={recipe.favorite ? 'Kein Favorit mehr' : 'Als Favorit merken'}
+          accessibilityLabel={recipe.favorite ? t('Kein Favorit mehr') : t('Als Favorit merken')}
           hitSlop={8}
           className="absolute right-2 top-2 size-8 items-center justify-center rounded-full bg-surface/90 active:opacity-70"
         >

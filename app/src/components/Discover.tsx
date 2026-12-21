@@ -7,6 +7,7 @@ import { useDiscover } from '@/lib/discover'
 import { kcal, number } from '@/lib/format'
 import { useThemeColors } from '@/theme/colors'
 import { SectionHeader } from './ui'
+import { t } from '@/lib/i18n'
 
 const open = (recipe: RecipePreview) => router.push({ pathname: '/recipe/chefkoch', params: { id: recipe.id } })
 
@@ -42,7 +43,7 @@ export function DiscoverSlider() {
   if (!loading && !recipes.length) return null
   return (
     <View className="gap-2">
-      <SectionHeader title="Entdecken" action={{ label: 'Alle', onPress: () => router.navigate({ pathname: '/rezepte', params: { tab: 'entdecken' } }) }} />
+      <SectionHeader title={t('Entdecken')} action={{ label: t('Alle'), onPress: () => router.navigate({ pathname: '/rezepte', params: { tab: 'entdecken' } }) }} />
       {loading ? (
         <ActivityIndicator className="py-8" />
       ) : (
@@ -61,7 +62,7 @@ export function DiscoverGrid({ query, tile }: { query: string; tile: number }) {
   const { recipes, loading, error } = useDiscover(query)
   if (loading) return <ActivityIndicator className="py-10" />
   if (!recipes.length)
-    return <Text className="px-1 py-6 text-center text-[15px] text-ink-2">{error ? 'Gerade keine Verbindung zu Chefkoch.' : 'Nichts gefunden.'}</Text>
+    return <Text className="px-1 py-6 text-center text-[15px] text-ink-2">{error ? t('Gerade keine Verbindung zu Chefkoch.') : t('Nichts gefunden.')}</Text>
   return (
     <View className="flex-row flex-wrap justify-between gap-y-4">
       {recipes.map((r) => (

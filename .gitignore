@@ -16,3 +16,4 @@ server/data/
 .metro-health-check*
 app/ios/
 app/android/
+app/build/

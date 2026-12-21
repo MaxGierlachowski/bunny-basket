@@ -1,0 +1,41 @@
+Bunny Basket bringt Rezeptbuch, Wochenplan, Einkaufsliste und Kalorien Tracker in eine App. Ein Kreislauf statt fünf Apps: Rezept speichern, einplanen, einkaufen, kochen und mit einem Tipp loggen.
+
+REZEPTBUCH
+• Eigene Rezepte anlegen oder aus einem Link importieren, Bunny Basket liest Zutaten und Schritte für dich aus
+• Rezepte von Chefkoch entdecken und ins eigene Buch übernehmen
+• Kalorien und Makros pro Portion werden aus den Zutaten berechnet
+• Meal Prep als eigene Kategorie
+• Kochmodus: ein großer Schritt nach dem anderen, Bildschirm bleibt an, Timer direkt aus dem Rezepttext
+
+WOCHENPLAN
+• Gerichte für die Woche planen, mit festen Mahlzeiten pro Tag
+• Mit einem Tipp: die Zutaten der Woche auf die Einkaufsliste
+
+EINKAUFSLISTE NACH LAUFWEG
+• Sortiert nach den Abteilungen deines Supermarkts: Billa, Billa Plus, Spar und Eurospar, Interspar, Hofer, Lidl, Penny, MPreis, Unimarkt, ADEG und Nah und Frisch
+• Der Laufweg lernt bei jedem Einkauf mit
+• Produkte per Barcode auf die Liste
+• Funktioniert auch im Funkloch des Supermarkts
+
+KALORIEN TRACKER
+• Produkte suchen oder den Barcode scannen (Nährwerte von Open Food Facts)
+• Rezepte und feste Mahlzeiten mit einem Tipp loggen, mit deiner eigenen Portion
+• Tagesübersicht mit Kalorienring und Makros, eigenes Kalorienziel
+
+ZU ZWEIT
+• Rezepte, Plan und Liste teilt ihr im Haushalt und sie synchronisieren automatisch
+• Kalorienziel und Tagebuch bleiben privat
+• Einladen per Code
+
+BUDDY (OPTIONAL)
+• Ein Assistent, der Rezepte findet, plant und auf die Liste setzt, mit Bestätigung vor jeder Änderung
+• Fotos von Essen schätzen lassen, auf dem Handy selbst oder mit deinem eigenen KI-Schlüssel (OpenAI, Anthropic, Google, Mistral)
+• Ohne Schlüssel bleibt alles andere voll nutzbar
+
+APP-SPRACHE
+• Deutsch und Englisch, nach der Sprache deines Handys
+
+DEINE DATEN
+• Keine Werbung, keine Analyse, kein Tracking
+• Ohne Konto ausprobieren: der Demo-Modus zeigt alles mit Beispieldaten
+• Konto löschen jederzeit in den Einstellungen

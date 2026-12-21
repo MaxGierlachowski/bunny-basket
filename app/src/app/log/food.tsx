@@ -10,6 +10,7 @@ import { addToList, logFood } from '@/lib/actions'
 import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { foodMeta, number } from '@/lib/format'
 import { useFoods } from '@/store'
+import { t } from '@/lib/i18n'
 
 const PORTIONS = { g: [30, 50, 100, 150, 200, 250], ml: [100, 150, 200, 250, 330, 500] }
 
@@ -31,7 +32,7 @@ export default function LogFood() {
   }
   return (
     <Sheet>
-      <SheetHeader title="Menge" left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Loggen', onPress: done }} />
+      <SheetHeader title={t('Menge')} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Loggen'), onPress: done }} />
       <Card className="flex-row items-center gap-4">
         <LetterTile name={shortName(food)} size={48} />
         <View className="flex-1">
@@ -40,7 +41,7 @@ export default function LogFood() {
         </View>
       </Card>
       {food.source !== 'bls' ? (
-        <Button label="Werte stimmen nicht?" variant="plain" small onPress={() => router.push({ pathname: '/food/new', params: { from: food.id, mode: 'log', slot } })} />
+        <Button label={t('Werte stimmen nicht?')} variant="plain" small onPress={() => router.push({ pathname: '/food/new', params: { from: food.id, mode: 'log', slot } })} />
       ) : null}
       <View className="items-center gap-3">
         <Stepper value={grams} onChange={setGrams} min={1} max={5000} unit={unit} />
@@ -53,9 +54,9 @@ export default function LogFood() {
       <Card className="flex-row justify-around">
         {[
           [number(n.kcal), 'kcal'],
-          [`${n.protein} g`, 'Eiweiß'],
-          [`${n.carbs} g`, 'Kohlenhydr.'],
-          [`${n.fat} g`, 'Fett'],
+          [`${n.protein} g`, t('Eiweiß')],
+          [`${n.carbs} g`, t('Kohlenhydr.')],
+          [`${n.fat} g`, t('Fett')],
         ].map(([value, label]) => (
           <View key={label} className="items-center">
             <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -64,9 +65,9 @@ export default function LogFood() {
         ))}
       </Card>
       <Segmented options={SLOTS.map((s) => ({ value: s, label: slotNames[s] }))} value={slot} onChange={setSlot} />
-      <Button label={`${number(n.kcal)} kcal loggen`} onPress={done} />
+      <Button label={t('{kcal} kcal loggen', { kcal: number(n.kcal) })} onPress={done} />
       <Button
-        label="Auf die Einkaufsliste"
+        label={t('Auf die Einkaufsliste')}
         variant="soft"
         onPress={() => {
           addToList([{ foodId: food.id, name: shortName(food), department: food.department }])

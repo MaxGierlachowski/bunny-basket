@@ -1,6 +1,8 @@
 import { LogtoProvider, UserScope, useLogto, type IdTokenClaims } from '@logto/rn'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useApp } from '@/store'
+import { useSettings } from '@/store/settings'
+import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
 import { startAutoSync } from './sync'
@@ -15,6 +17,8 @@ const config = {
 type Auth = {
   ready: boolean
   signedIn: boolean
+  /** Signed in to the demo (sample data, no account). */
+  demo: boolean
   claims: IdTokenClaims | null
   /** Opens the Logto page: sign in, or straight to registration. */
   signIn: (screen?: 'signIn' | 'register') => Promise<void>
@@ -26,13 +30,14 @@ const AuthContext = createContext<Auth | null>(null)
 function Bridge({ children }: { children: ReactNode }) {
   const { isInitialized, isAuthenticated, getAccessToken, getIdTokenClaims, signIn, signOut } = useLogto()
   const [claims, setClaims] = useState<IdTokenClaims | null>(null)
+  const demo = useSettings((s) => s.demo)
 
   useEffect(() => {
     setTokenSource(async () => (isAuthenticated ? getAccessToken(API_RESOURCE) : null))
   }, [isAuthenticated, getAccessToken])
 
   useEffect(() => {
-    if (!isAuthenticated) return
+    if (!isAuthenticated || demo) return
     let stop: (() => void) | undefined
     getIdTokenClaims()
       .then((c) => {
@@ -42,20 +47,22 @@ function Bridge({ children }: { children: ReactNode }) {
       })
       .catch(() => undefined)
     return () => stop?.()
-  }, [isAuthenticated, getIdTokenClaims])
+  }, [isAuthenticated, getIdTokenClaims, demo])
 
   const value = useMemo<Auth>(
     () => ({
       ready: isInitialized,
-      signedIn: isAuthenticated,
-      claims: isAuthenticated ? claims : null,
+      signedIn: isAuthenticated || demo,
+      demo,
+      claims: isAuthenticated && !demo ? claims : null,
       signIn: (screen = 'signIn') => signIn({ redirectUri: REDIRECT_URI, firstScreen: screen }),
       signOut: async () => {
+        if (demo) return stopDemo()
         await signOut(REDIRECT_URI).catch(() => undefined)
         useApp.getState().reset()
       },
     }),
-    [isInitialized, isAuthenticated, claims, signIn, signOut],
+    [isInitialized, isAuthenticated, demo, claims, signIn, signOut],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
