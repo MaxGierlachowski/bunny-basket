@@ -19,8 +19,9 @@ import { activeKcalToday } from '@/lib/health'
 import { useFoods, useProfile, useRecipes, useRows } from '@/store'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
-const SOURCE: Record<LogEntry['source'], string> = { produkt: 'Produkt', rezept: 'Rezept', mahlzeit: 'Mahlzeit', schaetzung: 'Schätzung' }
+const SOURCE: Record<LogEntry['source'], string> = { produkt: t('Produkt'), rezept: t('Rezept'), mahlzeit: t('Mahlzeit'), schaetzung: t('Schätzung') }
 
 export default function Today() {
   const c = useThemeColors()
@@ -65,9 +66,9 @@ export default function Today() {
   return (
     <Screen
       subtitle={longDate(day)}
-      title="Heute"
+      title={t('Heute')}
       trailing={
-        <Pressable onPress={() => router.push('/settings')} accessibilityLabel="Einstellungen" className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personMax }}>
+        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personMax }}>
           <Text className="text-[17px] font-bold text-white">{(name || '?').slice(0, 1).toUpperCase()}</Text>
         </Pressable>
       }
@@ -78,15 +79,15 @@ export default function Today() {
         <View className="flex-1 gap-2">
           <View>
             <Text className="text-[15px] font-bold text-ink">
-              {number(eaten.kcal)} von {number(goal)} kcal
+              {t('{eaten} von {goal} kcal', { eaten: number(eaten.kcal), goal: number(goal) })}
             </Text>
             <Text className="text-[13px] text-ink-2">
-              {plannedKcal ? `${kcal(plannedKcal)} noch eingeplant` : log.length ? 'Nichts mehr eingeplant' : 'Noch nichts gegessen'}
+              {plannedKcal ? t('{kcal} noch eingeplant', { kcal: kcal(plannedKcal) }) : log.length ? t('Nichts mehr eingeplant') : t('Noch nichts gegessen')}
             </Text>
           </View>
-          <MacroBar label="Eiweiß" value={eaten.protein} goal={targets.protein} color={c.accent} />
-          <MacroBar label="Kohlenhydr." value={eaten.carbs} goal={targets.carbs} color={c.carbs} />
-          <MacroBar label="Fett" value={eaten.fat} goal={targets.fat} color={c.fat} />
+          <MacroBar label={t('Eiweiß')} value={eaten.protein} goal={targets.protein} color={c.accent} />
+          <MacroBar label={t('Kohlenhydr.')} value={eaten.carbs} goal={targets.carbs} color={c.carbs} />
+          <MacroBar label={t('Fett')} value={eaten.fat} goal={targets.fat} color={c.fat} />
         </View>
       </Card>
 
@@ -102,9 +103,9 @@ export default function Today() {
           <Bunny pose="sleepy" size={48} />
           <View className="flex-1">
             <Text className="text-[15px] font-semibold text-ink">{slotNames[missing]} vergessen?</Text>
-            <Text className="text-[13px] text-ink-2">Trag es schnell nach, dann stimmt die Bilanz.</Text>
+            <Text className="text-[13px] text-ink-2">{t('Trag es schnell nach, dann stimmt die Bilanz.')}</Text>
           </View>
-          <Button label="Nachtragen" small onPress={() => router.push({ pathname: '/log', params: { slot: missing } })} />
+          <Button label={t('Nachtragen')} small onPress={() => router.push({ pathname: '/log', params: { slot: missing } })} />
         </Card>
       ) : null}
 
@@ -117,7 +118,7 @@ export default function Today() {
 
       {log.length ? (
         <>
-          <SectionHeader title="Gegessen" count={kcal(eaten.kcal)} />
+          <SectionHeader title={t('Gegessen')} count={kcal(eaten.kcal)} />
           <Group>
             {log.map((entry) => (
               <ListRow
@@ -126,9 +127,9 @@ export default function Today() {
                 sub={`${slotNames[entry.slot]} · ${SOURCE[entry.source]}`}
                 value={kcal(entry.kcal)}
                 onLongPress={() =>
-                  dialog(entry.name, 'Eintrag löschen?', [
-                    { text: 'Abbrechen', style: 'cancel' },
-                    { text: 'Löschen', style: 'destructive', onPress: () => undoLog(entry.id) },
+                  dialog(entry.name, t('Eintrag löschen?'), [
+                    { text: t('Abbrechen'), style: 'cancel' },
+                    { text: t('Löschen'), style: 'destructive', onPress: () => undoLog(entry.id) },
                   ])
                 }
                 right={
@@ -161,16 +162,16 @@ function PlannedMeal({ entry, logged }: { entry: PlanEntry; logged?: LogEntry })
           {recipe.name}
         </Text>
         <Text className="text-[13px] text-ink-2">
-          {kcal(portion.kcal)} · deine Portion 1 · {number(entry.portions, 1)} geplant
+          {t('{kcal} · deine Portion 1 · {n} geplant', { kcal: kcal(portion.kcal), n: number(entry.portions, 1) })}
         </Text>
         {logged ? (
           <Pressable onPress={() => undoLog(logged.id)} hitSlop={6} className="pt-2">
-            <Text className="text-[13px] font-semibold text-primary">Für dich geloggt · Rückgängig</Text>
+            <Text className="text-[13px] font-semibold text-primary">{t('Für dich geloggt · Rückgängig')}</Text>
           </Pressable>
         ) : (
           <View className="flex-row gap-2 pt-2">
-            <Button label="Gegessen" small onPress={() => logRecipe(recipe, foods, 1, entry.slot, entry.day)} />
-            <Button label="Kochen" small variant="soft" onPress={() => router.push({ pathname: '/cook/[id]', params: { id: recipe.id, portions: String(entry.portions) } })} />
+            <Button label={t('Gegessen')} small onPress={() => logRecipe(recipe, foods, 1, entry.slot, entry.day)} />
+            <Button label={t('Kochen')} small variant="soft" onPress={() => router.push({ pathname: '/cook/[id]', params: { id: recipe.id, portions: String(entry.portions) } })} />
           </View>
         )}
       </View>

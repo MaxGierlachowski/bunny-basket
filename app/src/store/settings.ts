@@ -13,6 +13,8 @@ type ModelSettings = Omit<AiSettings, 'key'> & { connected: boolean }
 /** Device settings. Not synced: the AI key stays on this phone (in the secure store). */
 type Settings = {
   onboarded: boolean
+  /** Demo mode: sample data, no account, nothing synced (lib/demo.ts). */
+  demo: boolean
   appearance: Appearance
   bunnyMoments: BunnyMoments
   nudges: boolean
@@ -30,6 +32,7 @@ export const useSettings = create<Settings>()(
   persist(
     (set) => ({
       onboarded: false,
+      demo: false,
       appearance: 'system',
       bunnyMoments: 'leise',
       nudges: true,

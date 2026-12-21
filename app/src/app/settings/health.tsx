@@ -4,6 +4,7 @@ import { Button, Group, ListRow, Page } from '@/components/ui'
 import { connectHealth, healthName } from '@/lib/health'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
 export default function HealthSettings() {
   const c = useThemeColors()
@@ -14,12 +15,12 @@ export default function HealthSettings() {
     <Page title={healthName}>
       <Bunny pose="happy" size={110} />
       <Text className="px-1 text-[15px] text-ink-2">
-        Was du loggst, landet als Mahlzeit mit Kalorien und Makros in {healthName}. Aktive Kalorien von deiner Uhr zeigen wir auf Heute an. Getränke bleiben bei Bunny Sip.
+        {t('Was du loggst, landet als Mahlzeit mit Kalorien und Makros in {health}. Aktive Kalorien von deiner Uhr zeigen wir auf Heute an. Getränke bleiben bei Bunny Sip.', { health: healthName })}
       </Text>
       <Group>
-        <ListRow title="Mahlzeiten eintragen" sub="Kalorien, Eiweiß, Kohlenhydrate, Fett" right={<Switch value={health} onValueChange={toggle} trackColor={{ true: c.primary }} />} />
+        <ListRow title={t('Mahlzeiten eintragen')} sub={t('Kalorien, Eiweiß, Kohlenhydrate, Fett')} right={<Switch value={health} onValueChange={toggle} trackColor={{ true: c.primary }} />} />
       </Group>
-      {Platform.OS === 'android' ? <Button label="Health Connect öffnen" variant="soft" onPress={() => Linking.openURL('healthconnect://home').catch(() => Linking.openSettings())} /> : null}
+      {Platform.OS === 'android' ? <Button label={t('Health Connect öffnen')} variant="soft" onPress={() => Linking.openURL('healthconnect://home').catch(() => Linking.openSettings())} /> : null}
     </Page>
   )
 }

@@ -18,11 +18,12 @@ import { syncNow } from '@/lib/sync'
 import { DEFAULT_PROFILE, useApp, useHousehold } from '@/store'
 import { saveAiKey, useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
 const STEPS = ['willkommen', 'name', 'haushalt', 'ziel', 'supermarkt', 'ki', 'gesundheit', 'fertig'] as const
 type Step = (typeof STEPS)[number]
 
-function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', canSkip }: { step: Step; title: string; text?: string; pose?: BunnyPose; children?: ReactNode; next: () => void; nextLabel?: string; canSkip?: boolean }) {
+function Frame({ step, title, text, pose, children, next, nextLabel = t('Weiter'), canSkip }: { step: Step; title: string; text?: string; pose?: BunnyPose; children?: ReactNode; next: () => void; nextLabel?: string; canSkip?: boolean }) {
   const insets = useSafeAreaInsets()
   const c = useThemeColors()
   const index = STEPS.indexOf(step)
@@ -32,7 +33,7 @@ function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', 
     <KeyboardSafe className="bg-ground">
       <View className="flex-row items-center gap-3 px-4" style={{ paddingTop: insets.top + 8 }}>
         {index > 0 ? (
-          <Pressable onPress={back} accessibilityLabel="Zurück" className="size-9 items-center justify-center rounded-full border border-line bg-surface">
+          <Pressable onPress={back} accessibilityLabel={t('Zurück')} className="size-9 items-center justify-center rounded-full border border-line bg-surface">
             <ChevronLeft size={18} color={c.ink} />
           </Pressable>
         ) : (
@@ -45,7 +46,7 @@ function Frame({ step, title, text, pose, children, next, nextLabel = 'Weiter', 
         </View>
         {canSkip ? (
           <Pressable onPress={next} hitSlop={8}>
-            <Text className="text-[17px] text-primary">Überspringen</Text>
+            <Text className="text-[17px] text-primary">{t('Überspringen')}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -93,12 +94,12 @@ export default function Onboarding() {
   switch (step) {
     case 'willkommen':
       return (
-        <Frame step={step} pose="buddy" title="Schön, dass ihr da seid!" text="Bunny Basket hilft euch beim Planen, Kochen, Einkaufen und Tracken. Ein paar kurze Fragen, dann geht's los." next={go('name')} nextLabel="Los geht's" />
+        <Frame step={step} pose="buddy" title={t('Schön, dass ihr da seid!')} text={t('Bunny Basket hilft euch beim Planen, Kochen, Einkaufen und Tracken. Ein paar kurze Fragen, dann geht\'s los.')} next={go('name')} nextLabel={t('Los geht\'s')} />
       )
     case 'name':
       return (
-        <Frame step={step} pose="happy" title="Wie heißt du?" text="So sieht dich dein Haushalt in der App." next={go('haushalt')}>
-          <TextField value={profile.name} onChangeText={(name) => setProfile({ ...profile, name })} placeholder="Dein Name" autoFocus autoComplete="name" maxLength={40} />
+        <Frame step={step} pose="happy" title={t('Wie heißt du?')} text={t('So sieht dich dein Haushalt in der App.')} next={go('haushalt')}>
+          <TextField value={profile.name} onChangeText={(name) => setProfile({ ...profile, name })} placeholder={t('Dein Name')} autoFocus autoComplete="name" maxLength={40} />
         </Frame>
       )
     case 'haushalt':
@@ -113,7 +114,7 @@ export default function Onboarding() {
       return (
         <Frame step={step} pose="happy" title={`${healthName} verbinden`} text={`Bunny Basket kann gegessene Kalorien und Makros in ${healthName} eintragen. Getränke und Wasser bleiben bei Bunny Sip.`} next={go('fertig')} canSkip>
           <Button
-            label="Verbinden"
+            label={t('Verbinden')}
             variant="soft"
             onPress={async () => {
               if (await connectHealth()) useSettings.getState().set({ health: true })
@@ -123,7 +124,7 @@ export default function Onboarding() {
         </Frame>
       )
     case 'fertig':
-      return <Frame step={step} pose="celebrating" title="Alles bereit!" text={`Dein Tagesziel: ${number(profile.goalKcal)} kcal. Leg los mit eurem ersten Wochenplan oder dem Einkauf.`} next={finish} nextLabel="Zur App" />
+      return <Frame step={step} pose="celebrating" title={t('Alles bereit!')} text={`Dein Tagesziel: ${number(profile.goalKcal)} kcal. Leg los mit eurem ersten Wochenplan oder dem Einkauf.`} next={finish} nextLabel={t('Zur App')} />
   }
   }
 }
@@ -146,21 +147,21 @@ function HouseholdStep({ next }: { next: () => void }) {
     }
   }
   return (
-    <Frame step="haushalt" pose="basket" title="Kocht ihr zu zweit?" text="Rezepte, Plan und Einkaufsliste teilt ihr im Haushalt. Kalorien und Ziele bleiben bei jeder Person." next={next} nextLabel="Neuen Haushalt starten">
+    <Frame step="haushalt" pose="basket" title={t('Kocht ihr zu zweit?')} text={t('Rezepte, Plan und Einkaufsliste teilt ihr im Haushalt. Kalorien und Ziele bleiben bei jeder Person.')} next={next} nextLabel={t('Neuen Haushalt starten')}>
       <Card className="gap-3">
         <Text className="text-[15px] font-semibold text-ink">Einladungscode bekommen?</Text>
-        <TextField value={code} onChangeText={setCode} placeholder="z.B. K7Q2MX" autoCapitalize="characters" maxLength={12} />
-        <Button label="Haushalt beitreten" variant="soft" onPress={join} loading={busy} disabled={code.trim().length < 4} />
+        <TextField value={code} onChangeText={setCode} placeholder={t('z.B. K7Q2MX')} autoCapitalize="characters" maxLength={12} />
+        <Button label={t('Haushalt beitreten')} variant="soft" onPress={join} loading={busy} disabled={code.trim().length < 4} />
         {message ? <Text className="text-[15px] text-danger">{message}</Text> : null}
       </Card>
-      <Text className="text-[13px] text-ink-2">Einladen kannst du später jederzeit in den Einstellungen.</Text>
+      <Text className="text-[13px] text-ink-2">{t('Einladen kannst du später jederzeit in den Einstellungen.')}</Text>
     </Frame>
   )
 }
 
 function GoalStep({ profile, onChange, next }: { profile: Profile; onChange: (p: Profile) => void; next: () => void }) {
   return (
-    <Frame step="ziel" title="Dein Kalorienziel" text="Nur für dich sichtbar. Du kannst es jederzeit ändern." next={next}>
+    <Frame step="ziel" title={t('Dein Kalorienziel')} text={t('Nur für dich sichtbar. Du kannst es jederzeit ändern.')} next={next}>
       <GoalEditor profile={profile} onChange={onChange} />
     </Frame>
   )
@@ -170,7 +171,7 @@ function StoreStep({ next }: { next: () => void }) {
   const household = useHousehold()
   const put = useApp((s) => s.put)
   return (
-    <Frame step="supermarkt" title="Euer Supermarkt" text="Die Liste sortiert sich nach dem Weg durch den Markt. Beim Einkaufen lernt sie eure Filiale kennen." next={next}>
+    <Frame step="supermarkt" title={t('Euer Supermarkt')} text={t('Die Liste sortiert sich nach dem Weg durch den Markt. Beim Einkaufen lernt sie eure Filiale kennen.')} next={next}>
       <View className="flex-row flex-wrap gap-2">
         {(Object.keys(STORES) as StoreId[]).map((id) => (
           <Chip key={id} label={STORES[id].name} selected={household.store === id} onPress={() => put('household', { id: 'settings', store: id })} />
@@ -187,8 +188,8 @@ function AiStep({ next }: { next: () => void }) {
     <Frame
       step="ki"
       pose="buddy"
-      title="KI Helfer (optional)"
-      text="Mit einem eigenen Schlüssel (OpenAI, Anthropic, Gemini oder Mistral) schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy."
+      title={t('KI Helfer (optional)')}
+      text={t('Mit einem eigenen Schlüssel (OpenAI, Anthropic, Gemini oder Mistral) schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy.')}
       next={async () => {
         if (key.trim()) {
           useSettings.getState().set({ ai: { ...useSettings.getState().ai, provider, model: undefined, baseUrl: undefined } })
@@ -199,7 +200,7 @@ function AiStep({ next }: { next: () => void }) {
       canSkip
     >
       <ProviderPicker value={provider} onChange={setProvider} />
-      <TextField value={key} onChangeText={setKey} placeholder={PROVIDERS[provider].keyHint || 'Schlüssel'} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+      <TextField value={key} onChangeText={setKey} placeholder={PROVIDERS[provider].keyHint || t('Schlüssel')} autoCapitalize="none" autoCorrect={false} secureTextEntry />
     </Frame>
   )
 }

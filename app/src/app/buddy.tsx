@@ -17,13 +17,14 @@ import { fileBase64 } from '@/lib/media'
 import { syncNow } from '@/lib/sync'
 import { useThemeColors } from '@/theme/colors'
 import { aiSettings, useSettings } from '@/store/settings'
+import { lang, t } from '@/lib/i18n'
 
 type Turn = ChatMessage & { widgets?: BuddyWidget[] }
 
 /** The conversation lives as long as the app is open. */
 const useChat = create<{ turns: Turn[] }>(() => ({ turns: [] }))
 
-const IDEAS = ['Was koche ich heute?', 'Plan mir die Woche', 'Ich hatte ein Käsebrot', 'Was fehlt mir noch an Eiweiß?']
+const IDEAS = [t('Was koche ich heute?'), t('Plan mir die Woche'), t('Ich hatte ein Käsebrot'), t('Was fehlt mir noch an Eiweiß?')]
 
 export default function Buddy() {
   const connected = useSettings((s) => s.ai.connected)
@@ -49,7 +50,7 @@ export default function Buddy() {
     try {
       await syncNow() // Buddy reads recipes, plan and list on the server.
       const messages = history.slice(-20).map(({ role, content }) => ({ role, content }))
-      const res = await api<BuddyResponse>('/api/ai/buddy', { method: 'POST', body: { ai, messages, today: today() }, timeoutMs: 120_000 })
+      const res = await api<BuddyResponse>('/api/ai/buddy', { method: 'POST', body: { ai, messages, today: today(), lang }, timeoutMs: 120_000 })
       useChat.setState({ turns: [...history, { role: 'assistant', content: res.reply, widgets: res.widgets }] })
     } catch (e) {
       useChat.setState({ turns: [...history, { role: 'assistant', content: errorText(e) }] })
@@ -66,7 +67,7 @@ export default function Buddy() {
       setBusy('hört')
       try {
         const audio = await fileBase64(recorder.uri)
-        const { text: heard } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { ai, audio, mime: 'audio/m4a' }, timeoutMs: 60_000 })
+        const { text: heard } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { ai, audio, mime: 'audio/m4a', lang }, timeoutMs: 60_000 })
         setBusy(null)
         send(heard)
       } catch (e) {
@@ -85,14 +86,14 @@ export default function Buddy() {
   return (
     <KeyboardSafe className="bg-ground">
       <View className="px-4 pt-2">
-        <SheetHeader title="Buddy" left={{ label: 'Schließen', onPress: router.back }} right={turns.length ? { label: 'Neu', onPress: () => useChat.setState({ turns: [] }) } : undefined} />
+        <SheetHeader title="Buddy" left={{ label: t('Schließen'), onPress: router.back }} right={turns.length ? { label: t('Neu'), onPress: () => useChat.setState({ turns: [] }) } : undefined} />
       </View>
       <ScrollView ref={scroll} nestedScrollEnabled className="flex-1" contentContainerClassName="gap-3 px-4 py-3" onContentSizeChange={() => scroll.current?.scrollToEnd()} keyboardShouldPersistTaps="handled">
         {!turns.length ? (
           <View className="items-center gap-3 py-6">
             <Bunny pose="buddy" size={130} />
             <Text className="text-center text-[22px] font-bold text-ink">Hallo! Wobei helfe ich?</Text>
-            <Text className="text-center text-[15px] text-ink-2">Ich kenne eure Rezepte, den Plan, die Liste und was du heute gegessen hast. Ich ändere nur etwas, wenn du es bestätigst.</Text>
+            <Text className="text-center text-[15px] text-ink-2">{t('Ich kenne eure Rezepte, den Plan, die Liste und was du heute gegessen hast. Ich ändere nur etwas, wenn du es bestätigst.')}</Text>
             <View className="flex-row flex-wrap justify-center gap-2 pt-2">
               {IDEAS.map((idea) => (
                 <Chip key={idea} label={idea} onPress={() => send(idea)} />
@@ -123,14 +124,14 @@ export default function Buddy() {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder={recording ? 'Ich höre zu …' : 'Frag Buddy …'}
+          placeholder={recording ? t('Ich höre zu …') : t('Frag Buddy …')}
           placeholderTextColor={c.ink3}
           multiline
           className="max-h-32 min-h-[44px] flex-1 rounded-[22px] bg-surface-2 px-4 py-3 text-[16px] text-ink"
         />
         <Pressable
           onPress={text.trim() ? () => send(text) : toggleVoice}
-          accessibilityLabel={text.trim() ? 'Senden' : recording ? 'Aufnahme beenden' : 'Sprechen'}
+          accessibilityLabel={text.trim() ? t('Senden') : recording ? t('Aufnahme beenden') : t('Sprechen')}
           className="size-11 items-center justify-center rounded-full active:opacity-70"
           style={{ backgroundColor: recording ? c.danger : c.primary }}
         >

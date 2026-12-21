@@ -14,7 +14,8 @@
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "Bunny Basket nutzt die Kamera, um Barcodes zu scannen und Fotos von Essen zu schätzen.",
         "NSPhotoLibraryUsageDescription": "Bunny Basket liest ein Foto aus deiner Galerie, wenn du ein Gericht schätzen lassen willst.",
-        "NSMicrophoneUsageDescription": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst."
+        "NSMicrophoneUsageDescription": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst.",
+        "CFBundleAllowMixedLocalizations": true
       },
       "buildNumber": "2"
     },
@@ -102,7 +103,21 @@
       ],
       "expo-font",
       "expo-image",
-      "expo-localization",
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "en",
+              "de"
+            ],
+            "android": [
+              "en",
+              "de"
+            ]
+          }
+        }
+      ],
       "expo-sqlite",
       "expo-status-bar",
       "expo-asset"
@@ -112,6 +127,10 @@
       "reactCompiler": true,
       "tsconfigPaths": false
     },
-    "backgroundColor": "#F5F7F2"
+    "backgroundColor": "#F5F7F2",
+    "locales": {
+      "de": "./locales/de.json",
+      "en": "./locales/en.json"
+    }
   }
 }

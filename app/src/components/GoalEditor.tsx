@@ -5,12 +5,13 @@ import type { Activity, Aim, Profile } from '@shared/types.ts'
 import { number } from '@/lib/format'
 import { Bunny } from './Bunny'
 import { Chip, Group, ListRow, Segmented, Stepper } from './ui'
+import { t } from '@/lib/i18n'
 
 const ACTIVITIES: { value: Activity; label: string }[] = [
-  { value: 'wenig', label: 'kaum aktiv' },
-  { value: 'leicht', label: 'leicht aktiv' },
+  { value: 'wenig', label: t('kaum aktiv') },
+  { value: 'leicht', label: t('leicht aktiv') },
   { value: 'mittel', label: 'aktiv' },
-  { value: 'sehr', label: 'sehr aktiv' },
+  { value: 'sehr', label: t('sehr aktiv') },
 ]
 
 const DEFAULT_BODY = { heightCm: 170, weightKg: 70, age: 30, sex: 'w' as const, activity: 'leicht' as Activity, aim: 'halten' as Aim }
@@ -27,8 +28,8 @@ export function GoalEditor({ profile, onChange }: { profile: Profile; onChange: 
     <View className="gap-4">
       <Segmented
         options={[
-          { value: 'kenne', label: 'Ich kenne es' },
-          { value: 'rechnen', label: 'Ausrechnen' },
+          { value: 'kenne', label: t('Ich kenne es') },
+          { value: 'rechnen', label: t('Ausrechnen') },
         ]}
         value={mode}
         onChange={(m) => {
@@ -39,14 +40,14 @@ export function GoalEditor({ profile, onChange }: { profile: Profile; onChange: 
       {mode === 'rechnen' ? (
         <>
           <Group>
-            <ListRow title="Größe" right={<Stepper value={body.heightCm} onChange={(heightCm) => setBody({ heightCm })} min={120} max={220} format={(v) => `${v} cm`} />} />
-            <ListRow title="Gewicht" right={<Stepper value={body.weightKg} onChange={(weightKg) => setBody({ weightKg })} min={35} max={250} format={(v) => `${v} kg`} />} />
-            <ListRow title="Alter" right={<Stepper value={body.age} onChange={(age) => setBody({ age })} min={14} max={100} />} />
+            <ListRow title={t('Größe')} right={<Stepper value={body.heightCm} onChange={(heightCm) => setBody({ heightCm })} min={120} max={220} format={(v) => `${v} cm`} />} />
+            <ListRow title={t('Gewicht')} right={<Stepper value={body.weightKg} onChange={(weightKg) => setBody({ weightKg })} min={35} max={250} format={(v) => `${v} kg`} />} />
+            <ListRow title={t('Alter')} right={<Stepper value={body.age} onChange={(age) => setBody({ age })} min={14} max={100} />} />
           </Group>
           <Segmented
             options={[
-              { value: 'w', label: 'weiblich' },
-              { value: 'm', label: 'männlich' },
+              { value: 'w', label: t('weiblich') },
+              { value: 'm', label: t('männlich') },
             ]}
             value={body.sex}
             onChange={(sex) => setBody({ sex })}
@@ -58,9 +59,9 @@ export function GoalEditor({ profile, onChange }: { profile: Profile; onChange: 
           </View>
           <Segmented
             options={[
-              { value: 'abnehmen', label: 'Abnehmen' },
-              { value: 'halten', label: 'Halten' },
-              { value: 'zunehmen', label: 'Zunehmen' },
+              { value: 'abnehmen', label: t('Abnehmen') },
+              { value: 'halten', label: t('Halten') },
+              { value: 'zunehmen', label: t('Zunehmen') },
             ]}
             value={body.aim}
             onChange={(aim) => setBody({ aim })}
@@ -74,7 +75,7 @@ export function GoalEditor({ profile, onChange }: { profile: Profile; onChange: 
       <View className="flex-row items-center gap-4 rounded-card bg-primary-soft p-4">
         <Bunny pose="happy" size={80} />
         <View className="flex-1">
-          <Text className="text-[13px] text-ink-2">Dein Tagesziel</Text>
+          <Text className="text-[13px] text-ink-2">{t('Dein Tagesziel')}</Text>
           <Text className="font-rounded text-[30px] text-primary">{number(profile.goalKcal)} kcal</Text>
         </View>
       </View>

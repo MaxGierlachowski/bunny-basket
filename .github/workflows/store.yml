@@ -1,0 +1,39 @@
+name: Store listing
+
+# Uploads the texts, graphics and screenshots in store/ to App Store Connect and Google Play.
+# Nothing is submitted for review or published: App Store Connect keeps the version in
+# "Prepare for Submission", and the Play edit only changes the store listing.
+on:
+  workflow_dispatch:
+    inputs:
+      platforms:
+        description: "ios, android or both"
+        type: choice
+        options: [both, ios, android]
+        default: both
+
+permissions:
+  contents: read
+
+jobs:
+  upload:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Upload listing
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          REVIEW_CONTACT_PHONE: ${{ secrets.REVIEW_CONTACT_PHONE }}
+          REVIEW_DEMO_USER: ${{ secrets.REVIEW_DEMO_USER }}
+          REVIEW_DEMO_PASSWORD: ${{ secrets.REVIEW_DEMO_PASSWORD }}
+        run: |
+          case "${{ inputs.platforms }}" in
+            both) node tools/store-upload.mjs ;;
+            *) node tools/store-upload.mjs "${{ inputs.platforms }}" ;;
+          esac

@@ -9,6 +9,7 @@ import { KeyboardSafe, Segmented, SheetHeader, Stepper, TextField } from '@/comp
 import { saveRecipe } from '@/lib/actions'
 import { newId, useApp } from '@/store'
 import { useThemeColors } from '@/theme/colors'
+import { t } from '@/lib/i18n'
 
 const EMPTY: Recipe = { id: '', name: '', servings: 2, category: 'alltag', ingredients: [], steps: [] }
 
@@ -30,41 +31,41 @@ export default function EditRecipe() {
   return (
     <KeyboardSafe className="bg-ground">
       <View className="px-4" style={{ paddingTop: Platform.OS === 'android' ? insets.top : 8 }}>
-        <SheetHeader title={existing ? 'Rezept bearbeiten' : 'Neues Rezept'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !recipe.name.trim() }} />
+        <SheetHeader title={existing ? t('Rezept bearbeiten') : t('Neues Rezept')} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Sichern'), onPress: save, disabled: !recipe.name.trim() }} />
       </View>
       <ScrollView contentContainerClassName="gap-4 px-4 pt-2" contentContainerStyle={{ paddingBottom: insets.bottom + 40 }} keyboardShouldPersistTaps="handled">
-        <TextField label="Name" value={recipe.name} onChangeText={(name) => set({ name })} placeholder="z.B. Kaiserschmarrn" autoFocus={!existing} />
+        <TextField label={t('Name')} value={recipe.name} onChangeText={(name) => set({ name })} placeholder={t('z.B. Kaiserschmarrn')} autoFocus={!existing} />
         {!recipe.image ? (
           <>
-            <Text className="px-1 text-[13px] font-semibold text-ink-2">Bild</Text>
+            <Text className="px-1 text-[13px] font-semibold text-ink-2">{t('Bild')}</Text>
             <EmojiPicker value={recipe.emoji} onChange={(emoji) => set({ emoji })} />
           </>
         ) : null}
         <Segmented
           options={[
-            { value: 'alltag', label: 'Alltag' },
-            { value: 'prep', label: 'Prep' },
-            { value: 'fruehstueck', label: 'Frühstück' },
-            { value: 'snack', label: 'Snack' },
+            { value: 'alltag', label: t('Alltag') },
+            { value: 'prep', label: t('Prep') },
+            { value: 'fruehstueck', label: t('Frühstück') },
+            { value: 'snack', label: t('Snack') },
           ]}
           value={recipe.category}
           onChange={(category) => set({ category })}
         />
         <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-          <Text className="text-[17px] text-ink">{recipe.category === 'prep' ? 'Boxen' : 'Portionen'}</Text>
+          <Text className="text-[17px] text-ink">{recipe.category === 'prep' ? t('Boxen') : t('Portionen')}</Text>
           <Stepper value={recipe.servings} onChange={(servings) => set({ servings })} min={1} max={40} />
         </View>
         <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-          <Text className="text-[17px] text-ink">Dauer</Text>
+          <Text className="text-[17px] text-ink">{t('Dauer')}</Text>
           <Stepper value={recipe.minutes ?? 30} onChange={(minutes) => set({ minutes })} step={5} min={5} max={600} format={(v) => `${v} Min`} />
         </View>
         <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-          <Text className="text-[17px] text-ink">Einfrierbar</Text>
+          <Text className="text-[17px] text-ink">{t('Einfrierbar')}</Text>
           <Switch value={!!recipe.freezable} onValueChange={(freezable) => set({ freezable })} trackColor={{ true: c.primary }} />
         </View>
-        <Text className="px-1 text-[15px] font-semibold text-ink">Zutaten für alle {recipe.servings} Portionen</Text>
+        <Text className="px-1 text-[15px] font-semibold text-ink">{t('Zutaten für alle {n} Portionen', { n: recipe.servings })}</Text>
         <IngredientEditor value={recipe.ingredients} onChange={(ingredients) => set({ ingredients })} />
-        <TextField label="Zubereitung, ein Schritt pro Zeile" value={steps} onChangeText={setSteps} multiline textAlignVertical="top" style={{ minHeight: 140 }} />
+        <TextField label={t('Zubereitung, ein Schritt pro Zeile')} value={steps} onChangeText={setSteps} multiline textAlignVertical="top" style={{ minHeight: 140 }} />
       </ScrollView>
     </KeyboardSafe>
   )

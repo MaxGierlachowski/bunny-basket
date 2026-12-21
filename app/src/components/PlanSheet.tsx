@@ -11,6 +11,7 @@ import { useFoods, useRecipes } from '@/store'
 import { useThemeColors } from '@/theme/colors'
 import { DishTile } from './Dish'
 import { Button, Card, Chip, EmptyState, Group, IconButton, ListRow, SearchField, Segmented, Sheet, Stepper } from './ui'
+import { t } from '@/lib/i18n'
 
 /**
  * Rezept einplanen: first the recipe (unless given), then day, slot and portions. The chosen recipe sits on top
@@ -49,10 +50,10 @@ export function PlanSheet({ recipeId, day: initialDay, slot: initialSlot }: { re
         <View className="flex-1">
           {when ? <Text className="text-[13px] font-semibold uppercase tracking-wide text-ink-2">{when}</Text> : null}
           <Text accessibilityRole="header" className="text-[22px] font-bold text-ink">
-            {recipe ? 'Einplanen' : 'Was gibt es?'}
+            {recipe ? t('Einplanen') : t('Was gibt es?')}
           </Text>
         </View>
-        <IconButton icon={X} label="Schließen" onPress={router.back} />
+        <IconButton icon={X} label={t('Schließen')} onPress={router.back} />
       </View>
 
       {recipe ? (
@@ -60,25 +61,25 @@ export function PlanSheet({ recipeId, day: initialDay, slot: initialSlot }: { re
           <DishTile recipe={recipe} size={56} />
           <View className="flex-1">
             <Text className="text-[17px] font-semibold text-ink">{recipe.name}</Text>
-            <Text className="text-[13px] text-ink-2">{kcal(recipePortion(recipe, foods).kcal)} pro Portion</Text>
+            <Text className="text-[13px] text-ink-2">{t('{kcal} pro Portion', { kcal: kcal(recipePortion(recipe, foods).kcal) })}</Text>
           </View>
-          {!recipeId ? <Button label="Ändern" small variant="soft" onPress={() => setPicked(undefined)} /> : null}
+          {!recipeId ? <Button label={t('Ändern')} small variant="soft" onPress={() => setPicked(undefined)} /> : null}
         </Card>
       ) : recipes.size ? (
         <>
-          <SearchField value={query} onChangeText={setQuery} placeholder="Rezept suchen" />
+          <SearchField value={query} onChangeText={setQuery} placeholder={t('Rezept suchen')} />
           <Group>
             {list.slice(0, 40).map((r) => (
-              <ListRow key={r.id} left={<DishTile recipe={r} size={40} />} title={r.name} sub={`${kcal(recipePortion(r, foods).kcal)} pro Portion`} onPress={() => setPicked(r.id)} />
+              <ListRow key={r.id} left={<DishTile recipe={r} size={40} />} title={r.name} sub={t('{kcal} pro Portion', { kcal: kcal(recipePortion(r, foods).kcal) })} onPress={() => setPicked(r.id)} />
             ))}
           </Group>
         </>
       ) : (
         <EmptyState
           pose="chef"
-          title="Noch keine Rezepte"
-          text="Hol dir welche bei Entdecken oder leg ein eigenes an."
-          action={{ label: 'Rezepte entdecken', onPress: () => router.dismissTo({ pathname: '/rezepte', params: { tab: 'entdecken' } }) }}
+          title={t('Noch keine Rezepte')}
+          text={t('Hol dir welche bei Entdecken oder leg ein eigenes an.')}
+          action={{ label: t('Rezepte entdecken'), onPress: () => router.dismissTo({ pathname: '/rezepte', params: { tab: 'entdecken' } }) }}
         />
       )}
 
@@ -87,17 +88,17 @@ export function PlanSheet({ recipeId, day: initialDay, slot: initialSlot }: { re
           {!initialDay ? (
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="gap-2">
               {days.map((d) => (
-                <Chip key={d} label={`${relativeDay(d) === 'Heute' || relativeDay(d) === 'Morgen' ? relativeDay(d) : shortDay(d).weekday} ${shortDay(d).date}`} selected={d === day} onPress={() => setDay(d)} />
+                <Chip key={d} label={`${relativeDay(d) === t('Heute') || relativeDay(d) === t('Morgen') ? relativeDay(d) : shortDay(d).weekday} ${shortDay(d).date}`} selected={d === day} onPress={() => setDay(d)} />
               ))}
             </ScrollView>
           ) : null}
           {!initialSlot ? <Segmented options={SLOTS.map((s) => ({ value: s, label: slotNames[s] }))} value={slot} onChange={setSlot} /> : null}
           <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-            <Text className="text-[17px] text-ink">Portionen</Text>
+            <Text className="text-[17px] text-ink">{t('Portionen')}</Text>
             <Stepper value={portions} onChange={setPortions} min={1} max={20} />
           </View>
           <View className="flex-row items-center justify-between rounded-card bg-surface p-3">
-            <Text className="flex-1 text-[17px] text-ink">Zutaten auf die Liste</Text>
+            <Text className="flex-1 text-[17px] text-ink">{t('Zutaten auf die Liste')}</Text>
             <Switch value={toList} onValueChange={setToList} trackColor={{ true: c.primary }} />
           </View>
           <Button label={`${relativeDay(day)}, ${slotNames[slot]} einplanen`} onPress={save} />

@@ -1,0 +1,1 @@
+recipes,meal planner,shopping list,calorie counter,meal prep,grocery,household,cookbook,macros

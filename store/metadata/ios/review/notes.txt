@@ -1,0 +1,5 @@
+No account is needed for the review: on the first screen, tap "Look around without an account (demo)" (German: "Ohne Konto ansehen (Demo)"). The demo fills the app with sample recipes, a week plan, a shopping list and diary entries, and nothing is sent to our server. "End demo" in the settings leaves it. Signing up with an email works too, on our own login page.
+
+The app is in English and German, following the device language.
+
+Buddy and photo estimates are optional and only work with the user's own AI key; they are not needed to review the app.
