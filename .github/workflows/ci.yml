@@ -53,6 +53,13 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # On the self-hosted Mac, Docker Desktop may not be running yet.
+      - name: Start Docker Desktop
+        if: runner.os == 'macOS'
+        run: |
+          docker info > /dev/null 2>&1 || open -a Docker
+          for _ in $(seq 60); do docker info > /dev/null 2>&1 && exit 0; sleep 3; done
+          echo "::error::Docker Desktop did not start"; exit 1
       - name: Build and probe the image
         run: |
           docker build -t bunny-basket-api .
