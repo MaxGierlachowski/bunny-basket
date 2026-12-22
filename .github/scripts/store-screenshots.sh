@@ -6,7 +6,7 @@
 # The screens open through the demo deep link (app/src/app/demo.tsx). 0-welcome is the first start, for checking only.
 set -euo pipefail
 platform=$1 bin=$2 out=$3
-scheme=bunnybasket
+scheme=bunny-basket
 locales=(${LOCALES:-de-DE en-US})
 screens=(heute plan rezepte rezept liste)
 wait_s=${WAIT_S:-8}

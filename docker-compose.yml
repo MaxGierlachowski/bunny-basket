@@ -13,7 +13,7 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-true}
       # Optional, comma separated extra web origins allowed for CORS (e.g. a hosted web build).
       TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
-      # Optional support chat: Chatwoot address, identifier and HMAC token of its API inbox. Off without them.
+      # Optional support chat: Chatwoot address (official server: https://support.hosting.home.mxgi.io), identifier and HMAC token of its API inbox. Off without them.
       CHATWOOT_URL: ${CHATWOOT_URL:-}
       CHATWOOT_INBOX_IDENTIFIER: ${CHATWOOT_INBOX_IDENTIFIER:-}
       CHATWOOT_HMAC_TOKEN: ${CHATWOOT_HMAC_TOKEN:-}

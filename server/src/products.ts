@@ -1,7 +1,7 @@
 import type { Department, Food } from '../../shared/types.ts'
 
 /** Open Food Facts lookups. Their rules ask for a descriptive User-Agent. */
-const HEADERS = { 'User-Agent': 'BunnyBasket/1.0 (nutrition app)', Accept: 'application/json' }
+const HEADERS = { 'User-Agent': 'bunny-basket/1.0 (nutrition app)', Accept: 'application/json' }
 const FIELDS = 'code,product_name,product_name_de,brands,nutriments,categories_tags,quantity,product_quantity_unit'
 
 type OffProduct = {

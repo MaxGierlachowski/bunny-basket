@@ -13,7 +13,7 @@ const SCREENS: Record<string, Href> = {
 }
 
 /**
- * bunnybasket://demo starts the demo mode without the welcome screen (for reviewers and screenshots),
+ * bunny-basket://demo starts the demo mode without the welcome screen (for reviewers and screenshots),
  * ?screen=heute|plan|rezepte|rezept|liste opens a screen of it. Ignored while signed in to an account.
  */
 export default function DemoRoute() {
