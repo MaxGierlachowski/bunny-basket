@@ -12,6 +12,7 @@ import { photoBase64 } from '@/lib/media'
 import { estimateOnDevice, OnDeviceError } from '@/lib/onDevice'
 import { number } from '@/lib/format'
 import { aiSettings, useSettings, visionSettings } from '@/store/settings'
+import { lang, t } from '@/lib/i18n'
 
 /** Foto schätzen: photo or a short description, the person's model estimates, the person checks and logs. */
 export default function EstimateSheet() {
@@ -31,13 +32,13 @@ export default function EstimateSheet() {
     const description = text.trim() || undefined
     const onDevice = shot ? useSettings.getState().vision.mode === 'device' : !useSettings.getState().ai.connected
     const ai = onDevice ? null : shot ? await visionSettings() : await aiSettings()
-    if (!onDevice && !ai) return setError('Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.')
+    if (!onDevice && !ai) return setError(t('Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.'))
     setBusy(true)
     try {
       setResult(
         onDevice
           ? await estimateOnDevice({ uri: shot?.uri, text: description })
-          : await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image: shot?.base64, text: description }, timeoutMs: 90_000 }),
+          : await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image: shot?.base64, text: description, lang }, timeoutMs: 90_000 }),
       )
     } catch (e) {
       setError(e instanceof OnDeviceError ? e.message : errorText(e))
@@ -52,32 +53,32 @@ export default function EstimateSheet() {
     run(shot)
   }
 
-  if (!connected && vision !== 'device') return <NoKey what="Foto schätzen" />
+  if (!connected && vision !== 'device') return <NoKey what={t('Foto schätzen')} />
 
   return (
     <Sheet>
-      <SheetHeader title="Foto schätzen" left={{ label: 'Abbrechen', onPress: router.back }} />
+      <SheetHeader title={t('Foto schätzen')} left={{ label: t('Abbrechen'), onPress: router.back }} />
       {photo ? <Image source={{ uri: photo.uri }} className="h-56 w-full rounded-card" resizeMode="cover" /> : null}
       <View className="flex-row gap-2">
-        <Button className="flex-1" small variant="soft" label="Foto machen" onPress={() => take('camera')} />
-        <Button className="flex-1" small variant="soft" label="Aus Galerie" onPress={() => take('library')} />
+        <Button className="flex-1" small variant="soft" label={t('Foto machen')} onPress={() => take('camera')} />
+        <Button className="flex-1" small variant="soft" label={t('Aus Galerie')} onPress={() => take('library')} />
       </View>
-      <TextField label="Oder beschreiben" value={text} onChangeText={setText} placeholder="z.B. großer Teller Spaghetti Bolognese" multiline />
-      {!result ? <Button label="Schätzen" loading={busy} disabled={!photo && !text.trim()} onPress={() => run()} /> : null}
+      <TextField label={t('Oder beschreiben')} value={text} onChangeText={setText} placeholder={t('z.B. großer Teller Spaghetti Bolognese')} multiline />
+      {!result ? <Button label={t('Schätzen')} loading={busy} disabled={!photo && !text.trim()} onPress={() => run()} /> : null}
       {busy && result ? <ActivityIndicator /> : null}
       {error ? <Text className="text-center text-[15px] text-danger">{error}</Text> : null}
       {result ? (
         <>
           <Card className="gap-2">
-            <Badge label="Geschätzt" tone="estimate" />
+            <Badge label={t('Geschätzt')} tone="estimate" />
             <Text className="text-[22px] font-bold text-ink">{result.name}</Text>
-            <Text className="text-[15px] text-ink-2">etwa {number(result.grams)} g</Text>
+            <Text className="text-[15px] text-ink-2">{t('etwa {n} g', { n: number(result.grams) })}</Text>
             <View className="flex-row justify-between pt-2">
               {[
                 [number(result.kcal), 'kcal'],
-                [`${number(result.protein)} g`, 'Eiweiß'],
-                [`${number(result.carbs)} g`, 'Kohlenhydr.'],
-                [`${number(result.fat)} g`, 'Fett'],
+                [`${number(result.protein)} g`, t('Eiweiß')],
+                [`${number(result.carbs)} g`, t('Kohlenhydr.')],
+                [`${number(result.fat)} g`, t('Fett')],
               ].map(([value, label]) => (
                 <View key={label} className="items-center">
                   <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -88,13 +89,13 @@ export default function EstimateSheet() {
           </Card>
           <Segmented options={SLOTS.map((s) => ({ value: s, label: slotNames[s] }))} value={slot} onChange={setSlot} />
           <Button
-            label={`${number(result.kcal)} kcal loggen`}
+            label={t('{kcal} kcal loggen', { kcal: number(result.kcal) })}
             onPress={() => {
               logEstimate(result.name, { kcal: result.kcal, protein: result.protein, carbs: result.carbs, fat: result.fat }, slot)
               router.dismissAll()
             }}
           />
-          <Button label="Nochmal schätzen" variant="plain" onPress={() => run()} />
+          <Button label={t('Nochmal schätzen')} variant="plain" onPress={() => run()} />
         </>
       ) : null}
     </Sheet>

@@ -1,0 +1,7 @@
+{
+  "ios": {
+    "NSCameraUsageDescription": "Bunny Basket uses the camera to scan barcodes and to estimate photos of food.",
+    "NSPhotoLibraryUsageDescription": "Bunny Basket reads a photo from your library when you want a dish estimated.",
+    "NSMicrophoneUsageDescription": "Bunny Basket records your voice when you talk to Buddy."
+  }
+}

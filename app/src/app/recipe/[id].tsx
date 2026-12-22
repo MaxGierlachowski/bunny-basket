@@ -15,14 +15,15 @@ import { dialog } from '@/lib/dialog'
 import { grams, number } from '@/lib/format'
 import { useApp, useFoods, useRecipes } from '@/store'
 import { useThemeColors } from '@/theme/colors'
+import { locale, t } from '@/lib/i18n'
 
-const CATEGORY = { alltag: 'Alltag', prep: 'Prep', fruehstueck: 'Frühstück', snack: 'Snack' }
+const CATEGORY = { alltag: t('Alltag'), prep: t('Prep'), fruehstueck: t('Frühstück'), snack: t('Snack') }
 
 const hostOf = (url?: string) => {
   try {
     return new URL(url ?? '').hostname.replace(/^www\./, '')
   } catch {
-    return 'der Quelle'
+    return t('der Quelle')
   }
 }
 
@@ -45,21 +46,21 @@ export default function RecipeDetail() {
 
   const more = () =>
     dialog(recipe.name, undefined, [
-      { text: 'Bearbeiten', onPress: () => router.push({ pathname: '/recipe/edit', params: { id: recipe.id } }) },
+      { text: t('Bearbeiten'), onPress: () => router.push({ pathname: '/recipe/edit', params: { id: recipe.id } }) },
       {
-        text: 'Löschen',
+        text: t('Löschen'),
         style: 'destructive',
         onPress: () => {
           useApp.getState().remove('recipe', recipe.id)
           router.back()
         },
       },
-      { text: 'Abbrechen', style: 'cancel' },
+      { text: t('Abbrechen'), style: 'cancel' },
     ])
 
   const share = () =>
     Share.share({
-      message: `${recipe.name} (${recipe.servings} Portionen)\n\n${recipe.ingredients.map((i) => `• ${i.text ?? `${grams(i.grams)} ${foods.get(i.foodId)?.name ?? ''}`}`).join('\n')}\n\n${recipe.steps.map((s, n) => `${n + 1}. ${s}`).join('\n')}`,
+      message: `${recipe.name} (${t('{n} Portionen', { n: recipe.servings })})\n\n${recipe.ingredients.map((i) => `• ${i.text ?? `${grams(i.grams)} ${foods.get(i.foodId)?.name ?? ''}`}`).join('\n')}\n\n${recipe.steps.map((s, n) => `${n + 1}. ${s}`).join('\n')}`,
     })
 
   return (
@@ -73,37 +74,37 @@ export default function RecipeDetail() {
           </View>
         )}
         <View className="absolute inset-x-4 flex-row justify-between" style={{ top: insets.top + 8 }}>
-          <IconButton icon={ChevronLeft} label="Zurück" onPress={router.back} />
+          <IconButton icon={ChevronLeft} label={t('Zurück')} onPress={router.back} />
           <View className="flex-row gap-2">
-            <Pressable onPress={favorite} accessibilityRole="button" accessibilityLabel={recipe.favorite ? 'Kein Favorit mehr' : 'Als Favorit merken'} hitSlop={6} className="size-9 items-center justify-center rounded-full border border-line bg-surface active:opacity-70">
+            <Pressable onPress={favorite} accessibilityRole="button" accessibilityLabel={recipe.favorite ? t('Kein Favorit mehr') : t('Als Favorit merken')} hitSlop={6} className="size-9 items-center justify-center rounded-full border border-line bg-surface active:opacity-70">
               <Heart size={18} color={recipe.favorite ? c.danger : c.ink} fill={recipe.favorite ? c.danger : 'transparent'} />
             </Pressable>
-            <IconButton icon={ShareIcon} label="Teilen" onPress={share} />
-            <IconButton icon={Ellipsis} label="Mehr" onPress={more} />
+            <IconButton icon={ShareIcon} label={t('Teilen')} onPress={share} />
+            <IconButton icon={Ellipsis} label={t('Mehr')} onPress={more} />
           </View>
         </View>
         <View className="-mt-6 gap-4 rounded-t-sheet bg-ground px-4 pt-5">
           <View className="flex-row flex-wrap gap-2">
-            {prep ? <Badge label="Prep" tone="prep" icon={CookingPot} /> : <Badge label={CATEGORY[recipe.category]} tone="neutral" />}
-            {recipe.freezable ? <Badge label="Einfrierbar" tone="prep" icon={Snowflake} /> : null}
+            {prep ? <Badge label={t('Prep')} tone="prep" icon={CookingPot} /> : <Badge label={CATEGORY[recipe.category]} tone="neutral" />}
+            {recipe.freezable ? <Badge label={t('Einfrierbar')} tone="prep" icon={Snowflake} /> : null}
             {recipe.minutes ? <Badge label={`${recipe.minutes} Min`} tone="neutral" icon={Clock} /> : null}
-            {recipe.favorite ? <Badge label="Favorit" tone="primary" icon={Heart} /> : null}
+            {recipe.favorite ? <Badge label={t('Favorit')} tone="primary" icon={Heart} /> : null}
           </View>
           <View>
             <Text accessibilityRole="header" className="text-[28px] font-bold text-ink">
               {recipe.name}
             </Text>
             <Text className="text-[13px] text-ink-2">
-              {recipe.source ? `Von ${hostOf(recipe.source)}${recipe.rating ? ` · ★ ${number(recipe.rating, 1)}` : ''}` : 'Eigenes Rezept'}
-              {recipe.cookedAt ? ` · zuletzt gekocht am ${new Date(recipe.cookedAt).toLocaleDateString('de-AT')}` : ''}
+              {recipe.source ? `Von ${hostOf(recipe.source)}${recipe.rating ? ` · ★ ${number(recipe.rating, 1)}` : ''}` : t('Eigenes Rezept')}
+              {recipe.cookedAt ? ` · ${t('zuletzt gekocht am {date}', { date: new Date(recipe.cookedAt).toLocaleDateString(locale) })}` : ''}
             </Text>
           </View>
           <Card className="flex-row justify-around">
             {[
-              [number(portion.kcal), prep ? 'kcal / Box' : 'kcal / Portion'],
-              [`${portion.protein} g`, 'Eiweiß'],
-              [`${portion.carbs} g`, 'Kohlenhydr.'],
-              [`${portion.fat} g`, 'Fett'],
+              [number(portion.kcal), prep ? t('kcal / Box') : t('kcal / Portion')],
+              [`${portion.protein} g`, t('Eiweiß')],
+              [`${portion.carbs} g`, t('Kohlenhydr.')],
+              [`${portion.fat} g`, t('Fett')],
             ].map(([value, label]) => (
               <View key={label} className="items-center">
                 <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -112,24 +113,24 @@ export default function RecipeDetail() {
             ))}
           </Card>
           {fromSource ? (
-            <Text className="px-1 text-[13px] text-ink-2">Nährwerte laut {hostOf(recipe.source)}, weil nicht alle Zutaten in der Datenbank sind.</Text>
+            <Text className="px-1 text-[13px] text-ink-2">{t('Nährwerte laut {source}, weil nicht alle Zutaten in der Datenbank sind.', { source: hostOf(recipe.source) })}</Text>
           ) : missing.length ? (
-            <Text className="px-1 text-[13px] text-ink-2">Ohne Nährwerte: {missing.map((i) => foods.get(i.foodId)?.name).join(', ')}. Die kcal sind deshalb eher zu niedrig.</Text>
+            <Text className="px-1 text-[13px] text-ink-2">{t('Ohne Nährwerte: {names}. Die kcal sind deshalb eher zu niedrig.', { names: missing.map((i) => foods.get(i.foodId)?.name).join(', ') })}</Text>
           ) : null}
           <Card className="gap-3">
             <View className="flex-row items-center justify-between">
               <View>
-                <Text className="text-[13px] text-ink-2">{prep ? 'Charge' : 'Portionen'}</Text>
-                <Text className="text-[17px] font-bold text-ink">{prep ? `${portions} Boxen` : `${portions} Portionen`}</Text>
+                <Text className="text-[13px] text-ink-2">{prep ? t('Charge') : t('Portionen')}</Text>
+                <Text className="text-[17px] font-bold text-ink">{prep ? t('{n} Boxen', { n: portions }) : t('{n} Portionen', { n: portions })}</Text>
               </View>
               <Stepper value={portions} onChange={setPortions} min={1} max={40} />
             </View>
             {prep ? (
               <View className="flex-row justify-between border-t border-line pt-3">
                 {[
-                  ['Kühlschrank', '3 bis 4 Tage'],
-                  ['Gefrierfach', recipe.freezable ? '3 Monate' : 'nicht ideal'],
-                  ['Auftauen', 'Über Nacht'],
+                  [t('Kühlschrank'), t('3 bis 4 Tage')],
+                  [t('Gefrierfach'), recipe.freezable ? t('3 Monate') : t('nicht ideal')],
+                  [t('Auftauen'), t('Über Nacht')],
                 ].map(([label, value]) => (
                   <View key={label}>
                     <Text className="text-[13px] text-ink-2">{label}</Text>
@@ -139,7 +140,7 @@ export default function RecipeDetail() {
               </View>
             ) : null}
           </Card>
-          <SectionHeader title={`Zutaten für ${portions} ${prep ? 'Boxen' : 'Portionen'}`} />
+          <SectionHeader title={prep ? t('Zutaten für {n} Boxen', { n: portions }) : t('Zutaten für {n} Portionen', { n: portions })} />
           <Group>
             {recipe.ingredients.map((i, n) => {
               const food = foods.get(i.foodId)
@@ -153,7 +154,7 @@ export default function RecipeDetail() {
                       {done ? <Text className="text-[12px] font-bold text-on-primary">✓</Text> : null}
                     </View>
                   }
-                  title={food ? shortName(food) : 'Unbekannte Zutat'}
+                  title={food ? shortName(food) : t('Unbekannte Zutat')}
                   sub={i.text}
                   value={`${number(Math.round(i.grams * factor))} ${food?.unit ?? 'g'}`}
                   right={<LetterTile name={food ? shortName(food) : '?'} size={26} />}
@@ -164,7 +165,7 @@ export default function RecipeDetail() {
           </Group>
           {recipe.steps.length ? (
             <>
-              <SectionHeader title="Zubereitung" />
+              <SectionHeader title={t('Zubereitung')} />
               <Card className="gap-4">
                 {recipe.steps.map((step, n) => (
                   <View key={n} className="flex-row gap-3">
@@ -178,18 +179,18 @@ export default function RecipeDetail() {
         </View>
       </ScrollView>
       <View className="absolute inset-x-0 bottom-0 flex-row gap-2 border-t border-line bg-ground px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-        <Button label="Einplanen" className="flex-1" onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: recipe.id } })} />
+        <Button label={t('Einplanen')} className="flex-1" onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: recipe.id } })} />
         <Button
-          label="Auf die Liste"
+          label={t('Auf die Liste')}
           variant="soft"
           className="flex-1"
           onPress={() => {
             const n = planToList([{ id: '', day: '', slot: 'abend', recipeId: recipe.id, portions }], new Map([[recipe.id, recipe]]), foods)
-            dialog('Auf der Liste', `${n} Zutaten für ${portions} Portionen.`)
+            dialog(t('Auf der Liste'), t('{count} Zutaten für {n} Portionen.', { count: n, n: portions }))
           }}
         />
         <Pressable onPress={() => router.push({ pathname: '/cook/[id]', params: { id: recipe.id, portions: String(portions) } })} className="h-[50px] items-center justify-center rounded-button bg-primary-soft px-4 active:opacity-80">
-          <Text className="text-[17px] font-semibold text-primary">Kochen</Text>
+          <Text className="text-[17px] font-semibold text-primary">{t('Kochen')}</Text>
         </Pressable>
       </View>
     </View>

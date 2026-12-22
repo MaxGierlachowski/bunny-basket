@@ -10,6 +10,7 @@ import { saveImported } from '@/lib/actions'
 import { api, errorText } from '@/lib/api'
 import { number } from '@/lib/format'
 import { useFoods, useRows } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** A Chefkoch recipe from Entdecken: look at it, then keep it in the book or plan it right away. */
 export default function ChefkochRecipe() {
@@ -31,7 +32,7 @@ export default function ChefkochRecipe() {
       <ScrollView contentContainerStyle={{ paddingBottom: insets.bottom + 100 }}>
         {recipe?.image ? <Image source={recipe.image} style={{ width: '100%', height: insets.top + 280 }} contentFit="cover" transition={150} /> : <View style={{ height: insets.top + 64 }} />}
         <View className="absolute inset-x-4" style={{ top: insets.top + 8 }}>
-          <IconButton icon={ChevronLeft} label="Zurück" onPress={router.back} />
+          <IconButton icon={ChevronLeft} label={t('Zurück')} onPress={router.back} />
         </View>
         {!recipe ? (
           <View className="items-center gap-3 p-8">
@@ -50,10 +51,10 @@ export default function ChefkochRecipe() {
             {recipe.nutrition ? (
               <Card className="flex-row justify-around">
                 {[
-                  [number(recipe.nutrition.kcal), 'kcal / Portion'],
-                  [`${recipe.nutrition.protein} g`, 'Eiweiß'],
-                  [`${recipe.nutrition.carbs} g`, 'Kohlenhydr.'],
-                  [`${recipe.nutrition.fat} g`, 'Fett'],
+                  [number(recipe.nutrition.kcal), t('kcal / Portion')],
+                  [`${recipe.nutrition.protein} g`, t('Eiweiß')],
+                  [`${recipe.nutrition.carbs} g`, t('Kohlenhydr.')],
+                  [`${recipe.nutrition.fat} g`, t('Fett')],
                 ].map(([value, label]) => (
                   <View key={label} className="items-center">
                     <Text className="text-[20px] font-bold text-ink">{value}</Text>
@@ -62,7 +63,7 @@ export default function ChefkochRecipe() {
                 ))}
               </Card>
             ) : null}
-            <SectionHeader title={`Zutaten für ${recipe.servings} ${recipe.servings === 1 ? 'Portion' : 'Portionen'}`} />
+            <SectionHeader title={recipe.servings === 1 ? t('Zutaten für 1 Portion') : t('Zutaten für {n} Portionen', { n: recipe.servings })} />
             <Group>
               {recipe.items.map((item, n) => (
                 <ListRow key={n} title={item.text} />
@@ -70,7 +71,7 @@ export default function ChefkochRecipe() {
             </Group>
             {recipe.steps.length ? (
               <>
-                <SectionHeader title="Zubereitung" />
+                <SectionHeader title={t('Zubereitung')} />
                 <Card className="gap-4">
                   {recipe.steps.map((step, n) => (
                     <View key={n} className="flex-row gap-3">
@@ -81,14 +82,14 @@ export default function ChefkochRecipe() {
                 </Card>
               </>
             ) : null}
-            <Text className="px-1 text-[12px] text-ink-3">Rezept und Bild von chefkoch.de</Text>
+            <Text className="px-1 text-[12px] text-ink-3">{t('Rezept und Bild von chefkoch.de')}</Text>
           </View>
         )}
       </ScrollView>
       {recipe ? (
         <View className="absolute inset-x-0 bottom-0 flex-row gap-2 border-t border-line bg-ground px-4 pt-3" style={{ paddingBottom: insets.bottom + 12 }}>
-          <Button label="Einplanen" className="flex-1" onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: keep() } })} />
-          <Button label={saved ? 'Im Rezeptbuch' : 'Ins Rezeptbuch'} variant="soft" className="flex-1" onPress={() => router.replace(`/recipe/${keep()}`)} />
+          <Button label={t('Einplanen')} className="flex-1" onPress={() => router.push({ pathname: '/plan/when', params: { recipeId: keep() } })} />
+          <Button label={saved ? t('Im Rezeptbuch') : t('Ins Rezeptbuch')} variant="soft" className="flex-1" onPress={() => router.replace(`/recipe/${keep()}`)} />
         </View>
       ) : null}
     </View>

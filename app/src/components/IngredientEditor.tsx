@@ -13,6 +13,7 @@ import { useFoods } from '@/store'
 import { useThemeColors } from '@/theme/colors'
 import { FoodRow, LetterTile } from './FoodRow'
 import { Group, IconButton, ListRow, SearchField } from './ui'
+import { t } from '@/lib/i18n'
 
 /** Ingredients with grams; live search over own products, the BLS and Open Food Facts, or scan a barcode. */
 export function IngredientEditor({ value, onChange }: { value: Ingredient[]; onChange: (value: Ingredient[]) => void }) {
@@ -65,7 +66,7 @@ export function IngredientEditor({ value, onChange }: { value: Ingredient[]; onC
                   className="w-16 rounded-sm bg-surface-2 px-2 py-1.5 text-right text-[17px] text-ink"
                 />
                 <Text className="text-[15px] text-ink-2">{food?.unit ?? 'g'}</Text>
-                <Pressable onPress={() => onChange(value.filter((_, m) => m !== n))} accessibilityLabel="Zutat entfernen" hitSlop={8}>
+                <Pressable onPress={() => onChange(value.filter((_, m) => m !== n))} accessibilityLabel={t('Zutat entfernen')} hitSlop={8}>
                   <X size={18} color={c.ink3} />
                 </Pressable>
               </View>
@@ -73,19 +74,19 @@ export function IngredientEditor({ value, onChange }: { value: Ingredient[]; onC
           })}
         </Group>
       ) : null}
-      <Text className="px-1 text-[13px] text-ink-2">Zusammen {kcal(nutrientsOf(value, foods).kcal)}</Text>
+      <Text className="px-1 text-[13px] text-ink-2">{t('Zusammen {kcal}', { kcal: kcal(nutrientsOf(value, foods).kcal) })}</Text>
       <View className="flex-row items-center gap-2">
         <View className="flex-1">
-          <SearchField value={query} onChangeText={setQuery} placeholder="Zutat hinzufügen" />
+          <SearchField value={query} onChangeText={setQuery} placeholder={t('Zutat hinzufügen')} />
         </View>
-        <IconButton icon={ScanBarcode} label="Barcode scannen" onPress={scan} />
+        <IconButton icon={ScanBarcode} label={t('Barcode scannen')} onPress={scan} />
       </View>
       {q ? (
         <Group>
           {search.foods.map((food) => (
             <FoodRow key={food.id} food={food} onPress={() => add(food)} />
           ))}
-          <ListRow key="own" title={`„${q}“ selbst anlegen`} sub={search.loading ? 'Suche auch Markenprodukte …' : 'Eigenes Produkt mit Werten von der Packung'} onPress={create} />
+          <ListRow key="own" title={t('„{q}“ selbst anlegen', { q })} sub={search.loading ? t('Suche auch Markenprodukte …') : t('Eigenes Produkt mit Werten von der Packung')} onPress={create} />
         </Group>
       ) : null}
     </View>

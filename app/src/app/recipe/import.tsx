@@ -8,6 +8,7 @@ import { api, errorText } from '@/lib/api'
 import type { ImportedRecipe } from '@shared/ingredients.ts'
 import { saveImported } from '@/lib/actions'
 import { useFoods } from '@/store'
+import { t } from '@/lib/i18n'
 
 /** Rezept aus Link: the server reads the recipe on the page, the person checks it before saving. */
 export default function ImportRecipe() {
@@ -46,15 +47,15 @@ export default function ImportRecipe() {
 
   return (
     <Sheet>
-      <SheetHeader title="Rezept importieren" left={{ label: 'Abbrechen', onPress: router.back }} right={draft ? { label: 'Prüfen', onPress: save } : undefined} />
+      <SheetHeader title={t('Rezept importieren')} left={{ label: t('Abbrechen'), onPress: router.back }} right={draft ? { label: t('Prüfen'), onPress: save } : undefined} />
       {!draft ? (
         <>
           <View className="items-center py-4">
             <Bunny pose="chef" size={120} />
           </View>
-          <Text className="px-1 text-[15px] text-ink-2">Link von Chefkoch, Ichkoche, GuteKueche oder einer anderen Rezeptseite einfügen.</Text>
+          <Text className="px-1 text-[15px] text-ink-2">{t('Link von Chefkoch, Ichkoche, GuteKueche oder einer anderen Rezeptseite einfügen.')}</Text>
           <TextField value={url} onChangeText={setUrl} placeholder="https://..." autoCapitalize="none" autoCorrect={false} keyboardType="url" />
-          <Button label="Rezept holen" onPress={load} loading={busy} disabled={!url.trim().startsWith('https://')} />
+          <Button label={t('Rezept holen')} onPress={load} loading={busy} disabled={!url.trim().startsWith('https://')} />
           {error ? <Text className="px-1 text-[15px] text-danger">{error}</Text> : null}
         </>
       ) : (
@@ -62,17 +63,17 @@ export default function ImportRecipe() {
           <Card className="gap-1">
             <Text className="text-[22px] font-bold text-ink">{draft.name}</Text>
             <Text className="text-[13px] text-ink-2">
-              {draft.servings} Portionen{draft.minutes ? ` · ${draft.minutes} Min` : ''} · {new URL(draft.source).hostname}
+              {t('{n} Portionen', { n: draft.servings })}{draft.minutes ? ` · ${draft.minutes} min` : ''} · {new URL(draft.source).hostname}
             </Text>
           </Card>
-          <Text className="px-1 text-[15px] font-semibold text-ink">{draft.items.length} Zutaten</Text>
+          <Text className="px-1 text-[15px] font-semibold text-ink">{t('{n} Zutaten', { n: draft.items.length })}</Text>
           <Group>
             {draft.items.map((item, i) => (
               <ListRow key={i} title={item.text} value={item.grams ? `${item.grams} g` : undefined} />
             ))}
           </Group>
-          <Text className="px-1 text-[13px] text-ink-2">Zutaten werden mit der Lebensmitteldatenbank verknüpft. Was fehlt, kannst du im nächsten Schritt ergänzen.</Text>
-          <Button label="Übernehmen und prüfen" onPress={save} />
+          <Text className="px-1 text-[13px] text-ink-2">{t('Zutaten werden mit der Lebensmitteldatenbank verknüpft. Was fehlt, kannst du im nächsten Schritt ergänzen.')}</Text>
+          <Button label={t('Übernehmen und prüfen')} onPress={save} />
         </>
       )}
     </Sheet>

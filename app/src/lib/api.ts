@@ -1,4 +1,6 @@
+import { useSettings } from '@/store/settings'
 import { API_URL } from './config'
+import { t } from '@/lib/i18n'
 
 /** What the UI needs to know about a failed request. */
 export type ApiErrorKind = 'offline' | 'unauthorized' | 'validation' | 'rateLimited' | 'server'
@@ -28,8 +30,9 @@ type Options = { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown; timeoutMs?:
 
 /** JSON request to our API with the signed-in user's token. */
 export async function api<T>(path: string, { method = 'GET', body, timeoutMs = 20_000 }: Options = {}): Promise<T> {
+  if (useSettings.getState().demo) throw new ApiError('validation', 0, t('Im Demo-Modus nicht verfügbar. Mit einem Konto geht das.'))
   const token = await tokenSource().catch(() => null)
-  if (!token) throw new ApiError('unauthorized', 401, 'Nicht angemeldet')
+  if (!token) throw new ApiError('unauthorized', 401, t('Nicht angemeldet'))
   let res: Response
   try {
     res = await fetch(`${API_URL}${path}`, {
@@ -48,9 +51,9 @@ export async function api<T>(path: string, { method = 'GET', body, timeoutMs = 2
 
 /** A message a person can read. */
 export function errorText(e: unknown) {
-  if (!(e instanceof ApiError)) return 'Da ist etwas schiefgelaufen.'
-  if (e.kind === 'offline') return 'Keine Verbindung. Versuch es gleich nochmal.'
-  if (e.kind === 'rateLimited') return 'Kurz durchatmen, zu viele Anfragen auf einmal.'
-  if (e.kind === 'unauthorized') return 'Bitte melde dich neu an.'
+  if (!(e instanceof ApiError)) return t('Da ist etwas schiefgelaufen.')
+  if (e.kind === 'offline') return t('Keine Verbindung. Versuch es gleich nochmal.')
+  if (e.kind === 'rateLimited') return t('Kurz durchatmen, zu viele Anfragen auf einmal.')
+  if (e.kind === 'unauthorized') return t('Bitte melde dich neu an.')
   return e.message
 }

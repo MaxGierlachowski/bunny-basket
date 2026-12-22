@@ -5,6 +5,7 @@ import type { ListItem, PlanEntry, Recipe } from '@shared/types.ts'
 import { alive, useApp } from '@/store'
 import { useSettings } from '@/store/settings'
 import { addDays, dayKey, slotNames, today } from './days'
+import { t } from '@/lib/i18n'
 
 /**
  * Local reminders, planned from the week plan and the list. Everything is scheduled again whenever plan,
@@ -31,10 +32,10 @@ export function plannedReminders(plan: PlanEntry[], recipes: Map<string, Recipe>
     const day = addDays(first, i)
     const meals = plan.filter((p) => p.day === day && recipes.has(p.recipeId))
     const prep = meals.find((p) => recipes.get(p.recipeId)?.category === 'prep')
-    if (prep) reminders.push({ at: at(day, 9), title: 'Heute wird gepreppt', body: `${recipes.get(prep.recipeId)!.name} für ${prep.portions} Portionen. Schau, ob alles da ist.` })
+    if (prep) reminders.push({ at: at(day, 9), title: t('Heute wird gepreppt'), body: t('{name} für {n} Portionen. Schau, ob alles da ist.', { name: recipes.get(prep.recipeId)!.name, n: prep.portions }) })
     else if (meals.length) {
       const names = meals.map((p) => `${slotNames[p.slot]}: ${recipes.get(p.recipeId)!.name}`).join(', ')
-      reminders.push({ at: at(day, 9), title: 'Heute geplant', body: names })
+      reminders.push({ at: at(day, 9), title: t('Heute geplant'), body: names })
     }
     // Sunday evening: the coming week.
     if (at(day, 12).getDay() === 0) {
@@ -42,15 +43,15 @@ export function plannedReminders(plan: PlanEntry[], recipes: Map<string, Recipe>
       const planned = plan.filter((p) => next.includes(p.day)).length
       reminders.push({
         at: at(day, 18),
-        title: 'Die neue Woche',
-        body: planned ? `${planned} Mahlzeiten sind schon geplant. Noch die Einkaufsliste füllen?` : 'Noch nichts geplant. Ein paar Minuten für den Wochenplan?',
+        title: t('Die neue Woche'),
+        body: planned ? t('{n} Mahlzeiten sind schon geplant. Noch die Einkaufsliste füllen?', { n: planned }) : t('Noch nichts geplant. Ein paar Minuten für den Wochenplan?'),
       })
     }
   }
   const open = list.filter((i) => !i.done)
   if (open.length) {
     const day = now.getHours() < 16 ? first : addDays(first, 1)
-    reminders.push({ at: at(day, 16, 30), title: 'Einkaufen', body: `${open.length} ${open.length === 1 ? 'Sache steht' : 'Sachen stehen'} auf der Liste.` })
+    reminders.push({ at: at(day, 16, 30), title: t('Einkaufen'), body: open.length === 1 ? t('1 Sache steht auf der Liste.') : t('{n} Sachen stehen auf der Liste.', { n: open.length }) })
   }
   return reminders.filter((r) => r.at > now)
 }

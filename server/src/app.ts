@@ -46,10 +46,10 @@ const schemas = {
       .max(1000),
   }),
   importUrl: z.object({ url: z.url().startsWith('https://') }),
-  buddy: z.object({ ai, today: day, messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
-  estimate: z.object({ ai, text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
+  buddy: z.object({ ai, today: day, lang: z.enum(['de', 'en']).optional(), messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
+  estimate: z.object({ ai, lang: z.enum(['de', 'en']).optional(), text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
   label: z.object({ ai, image: z.string().min(1).max(4_000_000) }),
-  transcribe: z.object({ ai, audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
+  transcribe: z.object({ ai, lang: z.enum(['de', 'en']).optional(), audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
   list: z.object({
     items: z
       .array(
@@ -182,8 +182,8 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json(await readLabel(ai, image))
   })
   api.post('/ai/transcribe', limitAi, json(schemas.transcribe), async (c) => {
-    const { ai, audio, mime } = c.req.valid('json')
-    return c.json({ text: await transcribe(ai, audio, mime) })
+    const { ai, audio, mime, lang } = c.req.valid('json')
+    return c.json({ text: await transcribe(ai, audio, mime, lang) })
   })
 
   // For scripts and automations (e.g. a Bring or Google Keep sync), with the personal API token

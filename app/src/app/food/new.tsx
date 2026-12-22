@@ -12,6 +12,7 @@ import { photoBase64 } from '@/lib/media'
 import { deliverFood, isWaitingForFood } from '@/lib/pick'
 import { newId, useApp, useFoods } from '@/store'
 import { useCanReadPhotos } from '@/store/settings'
+import { t } from '@/lib/i18n'
 
 const DEPARTMENTS: Department[] = ['obst-gemuese', 'kuehlregal', 'brot', 'fleisch-fisch', 'trocken', 'konserven', 'fruehstueck', 'suesses', 'getraenke', 'tiefkuehl', 'backen', 'sonstiges']
 
@@ -51,7 +52,7 @@ export default function NewFood() {
       setUnit(label.unit)
       if (!name.trim() && label.name) setName(label.name)
       if (!brand.trim() && label.brand) setBrand(label.brand)
-      setNotice(`Gelesen: ${label.kcal} kcal pro 100 ${label.unit}. Bitte kurz prüfen.`)
+      setNotice(t('Gelesen: {kcal} kcal pro 100 {unit}. Bitte kurz prüfen.', { kcal: label.kcal, unit: label.unit }))
     } catch (e) {
       setError(e instanceof ApiError ? errorText(e) : String((e as Error).message))
     } finally {
@@ -84,38 +85,38 @@ export default function NewFood() {
 
   return (
     <Sheet>
-      <SheetHeader title={from ? 'Werte korrigieren' : 'Eigenes Produkt'} left={{ label: 'Abbrechen', onPress: router.back }} right={{ label: 'Sichern', onPress: save, disabled: !name.trim() }} />
+      <SheetHeader title={from ? 'Werte korrigieren' : t('Eigenes Produkt')} left={{ label: t('Abbrechen'), onPress: router.back }} right={{ label: t('Sichern'), onPress: save, disabled: !name.trim() }} />
       <Text className="px-1 text-[15px] text-ink-2">
         {from
-          ? 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle. Beim nächsten Scan nehmen wir deine Werte.'
+          ? t('Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle. Beim nächsten Scan nehmen wir deine Werte.')
           : params.barcode
-            ? `Barcode ${params.barcode} kennen wir noch nicht. Trag die Werte von der Packung ein, beim nächsten Scan ist es da.`
-            : 'Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle.'}
+            ? t('Barcode {code} kennen wir noch nicht. Trag die Werte von der Packung ein, beim nächsten Scan ist es da.', { code: params.barcode })
+            : t('Trag die Werte pro 100 g von der Packung ein oder fotografiere die Nährwerttabelle.')}
       </Text>
       {canRead ? (
-        <Button label={reading ? 'Etikett wird gelesen …' : 'Nährwerttabelle fotografieren'} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} loading={reading} />
+        <Button label={reading ? t('Etikett wird gelesen …') : t('Nährwerttabelle fotografieren')} icon={Camera} variant="soft" onPress={readLabel} disabled={reading} loading={reading} />
       ) : (
         <Text className="px-1 text-[13px] text-ink-3">Mit einem KI Schlüssel (Einstellungen, Buddy und KI) liest die App die Werte aus einem Foto.</Text>
       )}
       {error ? <Text className="px-1 text-[15px] text-danger">{error}</Text> : null}
       {notice ? <Text className="px-1 text-[15px] text-primary">{notice}</Text> : null}
-      <TextField label="Name" value={name} onChangeText={setName} placeholder="z. B. Hafer Porridge Apfel" autoFocus={!name} />
-      <TextField label="Marke (optional)" value={brand} onChangeText={setBrand} placeholder="z. B. Spar" />
+      <TextField label={t('Name')} value={name} onChangeText={setName} placeholder={t('z. B. Hafer Porridge Apfel')} autoFocus={!name} />
+      <TextField label={t('Marke (optional)')} value={brand} onChangeText={setBrand} placeholder={t('z. B. Spar')} />
       <Segmented
         options={[
-          { value: 'g', label: 'pro 100 g' },
-          { value: 'ml', label: 'pro 100 ml' },
+          { value: 'g', label: t('pro 100 g') },
+          { value: 'ml', label: t('pro 100 ml') },
         ]}
         value={unit}
         onChange={setUnit}
       />
       <View className="flex-row gap-2">
         <TextField className="flex-1" label="kcal" value={values.kcal} onChangeText={set('kcal')} keyboardType="decimal-pad" placeholder="0" />
-        <TextField className="flex-1" label="Eiweiß g" value={values.protein} onChangeText={set('protein')} keyboardType="decimal-pad" placeholder="0" />
+        <TextField className="flex-1" label={t('Eiweiß g')} value={values.protein} onChangeText={set('protein')} keyboardType="decimal-pad" placeholder="0" />
       </View>
       <View className="flex-row gap-2">
-        <TextField className="flex-1" label="Kohlenhydr. g" value={values.carbs} onChangeText={set('carbs')} keyboardType="decimal-pad" placeholder="0" />
-        <TextField className="flex-1" label="Fett g" value={values.fat} onChangeText={set('fat')} keyboardType="decimal-pad" placeholder="0" />
+        <TextField className="flex-1" label={t('Kohlenhydr. g')} value={values.carbs} onChangeText={set('carbs')} keyboardType="decimal-pad" placeholder="0" />
+        <TextField className="flex-1" label={t('Fett g')} value={values.fat} onChangeText={set('fat')} keyboardType="decimal-pad" placeholder="0" />
       </View>
       <Text className="px-1 pt-1 text-[13px] font-semibold text-ink-2">Wo im Geschäft?</Text>
       <View className="flex-row flex-wrap gap-2">
@@ -123,7 +124,7 @@ export default function NewFood() {
           <Chip key={d} label={departmentNames[d]} selected={d === department} onPress={() => setDepartment(d)} />
         ))}
       </View>
-      <Button label="Produkt sichern" onPress={save} disabled={!name.trim()} />
+      <Button label={t('Produkt sichern')} onPress={save} disabled={!name.trim()} />
     </Sheet>
   )
 }

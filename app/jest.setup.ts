@@ -17,3 +17,6 @@ jest.mock('react-native-gesture-handler', () => {
   }
 })
 
+
+// The tests read German texts and number formats: the device language is German.
+jest.mock('expo-localization', () => ({ getLocales: () => [{ languageCode: 'de', languageTag: 'de-AT' }] }))

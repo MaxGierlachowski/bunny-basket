@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { cn } from '@/lib/utils'
 import { useThemeColors } from '@/theme/colors'
 import { Bunny, type BunnyPose } from './Bunny'
+import { t } from '@/lib/i18n'
 
 /** Large title header (NavHeader in the design): small caps subtitle, big title, round buttons on the right. */
 export function Header({ subtitle, title, trailing }: { subtitle?: string; title: string; trailing?: ReactNode }) {
@@ -145,7 +146,7 @@ export function SearchField({ value, onChangeText, placeholder, autoFocus, onSub
         accessibilityLabel={placeholder}
       />
       {value ? (
-        <Pressable onPress={() => onChangeText('')} accessibilityLabel="Suche leeren" hitSlop={8}>
+        <Pressable onPress={() => onChangeText('')} accessibilityLabel={t('Suche leeren')} hitSlop={8}>
           <X size={16} color={c.ink2} />
         </Pressable>
       ) : null}
@@ -210,7 +211,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format =
   const round = (v: number) => Math.round(v * 100) / 100
   return (
     <View className="h-11 flex-row items-center rounded-button bg-surface-2 p-1">
-      <Pressable onPress={() => onChange(round(Math.max(min, value - step)))} accessibilityLabel="Weniger" className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
+      <Pressable onPress={() => onChange(round(Math.max(min, value - step)))} accessibilityLabel={t('Weniger')} className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
         <Minus size={18} color={c.ink} />
       </Pressable>
       {unit ? (
@@ -231,7 +232,7 @@ export function Stepper({ value, onChange, step = 1, min = 0, max = 99, format =
           {format(value)}
         </Text>
       )}
-      <Pressable onPress={() => onChange(round(Math.min(max, value + step)))} accessibilityLabel="Mehr" className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
+      <Pressable onPress={() => onChange(round(Math.min(max, value + step)))} accessibilityLabel={t('Mehr')} className="size-9 items-center justify-center rounded-[10px] bg-surface active:opacity-70">
         <Plus size={18} color={c.ink} />
       </Pressable>
     </View>
@@ -349,9 +350,9 @@ export function Page({ title, children }: { title: string; children: ReactNode }
   return (
     <KeyboardSafe>
       <ScrollView className="flex-1 bg-ground" contentContainerClassName="gap-3 px-4" contentContainerStyle={{ paddingTop: insets.top + 4, paddingBottom: insets.bottom + 32 }} keyboardShouldPersistTaps="handled">
-        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel="Zurück" hitSlop={8} className="h-11 flex-row items-center self-start">
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('Zurück')} hitSlop={8} className="h-11 flex-row items-center self-start">
           <ChevronLeft size={26} color={c.primary} />
-          <Text className="text-[17px] text-primary">Zurück</Text>
+          <Text className="text-[17px] text-primary">{t('Zurück')}</Text>
         </Pressable>
         <View className="pb-2">
           <Header title={title} />

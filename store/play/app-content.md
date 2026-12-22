@@ -1,0 +1,20 @@
+# Google Play: App-Inhalte (ausgefüllt am 21.12.2026, gespeichert, noch nicht zur Prüfung gesendet)
+
+- Datenschutzerklärung: https://maxgierlachowski.github.io/bunny-basket/privacy.html
+- Werbung: keine
+- Anmeldedaten: Teile sind eingeschränkt; Zugang über den Demo-Modus („Look around without an account (demo)“),
+  keine Zugangsdaten. Weitergabe an Google-Partner für Feedback: aus.
+- Werbe-ID: nein
+- Behörden-App: nein
+- Finanzfunktionen: keine
+- Gesundheit: Ernährung und Gewichtsmanagement. Health Connect: READ_ACTIVE_CALORIES_BURNED (Anzeige auf „Heute“,
+  bleibt auf dem Gerät), WRITE_NUTRITION (geloggte Mahlzeiten).
+- Zielgruppe: 18 und älter
+- Altersfreigabe (IARC): Kategorie „Alle anderen App-Typen“; Nutzer tauschen Inhalte nur im eingeladenen Haushalt;
+  App zeigt Online-Inhalte (Chefkoch, KI). Ergebnis u. a. ESRB Everyone, ClassInd Livre. Kontakt: play-store@alias.mxgi.io
+- Datensicherheit: verschlüsselt übertragen; Konto mit E-Mail, Passwort und weiterer Authentifizierung;
+  Konto löschen: https://maxgierlachowski.github.io/bunny-basket/delete-account.html. Nichts wird geteilt.
+  Erfasst: Name, E-Mail, Nutzer-ID (Pflicht; App-Funktionen, Kontoverwaltung), Gesundheitsinfos (Pflicht; App-Funktionen),
+  Fotos und Sprachaufnahmen (optional, nur flüchtig verarbeitet; App-Funktionen), sonstige Nutzerinhalte (Pflicht; App-Funktionen).
+- Kategorie: Essen & Trinken
+- Offen: Händlerstatus (Trader) nach dem Digital Services Act, das entscheidest du.
