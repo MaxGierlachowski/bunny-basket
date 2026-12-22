@@ -21,7 +21,7 @@ export function ItemTile({ name, department, qty, state, size, onPress, onLongPr
       accessibilityLabel={`${name}${qty ? `, ${qty}` : ''}`}
       accessibilityState={{ checked: state === 'cart' }}
       accessibilityHint={state === 'catalog' ? t('Auf die Liste') : state === 'cart' ? t('Zurück auf die Liste') : t('In den Wagen')}
-      style={[{ width: size, height: size }, state === 'partner' && { borderWidth: 2, borderColor: c.personDiana }]}
+      style={[{ width: size, height: size }, state === 'partner' && { borderWidth: 2, borderColor: c.personPink }]}
       className={cn(
         'items-center justify-center gap-0.5 rounded-tile px-1 active:opacity-75',
         onList && 'bg-accent',

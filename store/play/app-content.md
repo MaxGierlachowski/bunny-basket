@@ -17,4 +17,3 @@
   Erfasst: Name, E-Mail, Nutzer-ID (Pflicht; App-Funktionen, Kontoverwaltung), Gesundheitsinfos (Pflicht; App-Funktionen),
   Fotos und Sprachaufnahmen (optional, nur flüchtig verarbeitet; App-Funktionen), sonstige Nutzerinhalte (Pflicht; App-Funktionen).
 - Kategorie: Essen & Trinken
-- Offen: Händlerstatus (Trader) nach dem Digital Services Act, das entscheidest du.
