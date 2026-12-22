@@ -17,8 +17,9 @@ import { productByBarcode, searchProducts } from './products.ts'
 import { createToken, deleteToken, isApiToken, readList, tokenInfo, userForToken, writeList } from './integration.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from './security.ts'
+import { supportRoutes, type SupportConfig } from './support.ts'
 
-export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[] }
+export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[]; support?: SupportConfig }
 
 export type Env = { Variables: { userId: string } }
 
@@ -185,6 +186,8 @@ export function createApp(db: Db, options: AppOptions) {
     const { ai, audio, mime, lang } = c.req.valid('json')
     return c.json({ text: await transcribe(ai, audio, mime, lang) })
   })
+
+  api.route('/support', supportRoutes(db, options.support))
 
   // For scripts and automations (e.g. a Bring or Google Keep sync), with the personal API token
   const v1 = new Hono<Env>()

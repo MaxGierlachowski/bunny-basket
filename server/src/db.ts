@@ -59,6 +59,11 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       created_at TEXT NOT NULL,
       last_used_at TEXT
     );
+    -- Support chat (support.ts): the Chatwoot contact of a user, created with the first message.
+    CREATE TABLE IF NOT EXISTS support_contacts (
+      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      source_id TEXT NOT NULL
+    );
   `)
   return db
 }

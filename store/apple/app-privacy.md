@@ -10,6 +10,7 @@ Grundlage: site/privacy.html. Keine Werbung, keine Analyse, kein Tracking.
 | Fotos und Videos (Foto-Schätzung über den eigenen KI-Schlüssel) | App-Funktionalität | ja | nein |
 | Audio-Daten (Spracheingabe für Buddy) | App-Funktionalität | ja | nein |
 | Sonstige Benutzerinhalte (Rezepte, Plan, Liste) | App-Funktionalität | ja | nein |
+| Kundensupport (Support-Chat und Feedback), ab dem Build mit Support-Chat | App-Funktionalität | ja | nein |
 | Benutzer-ID (Konto) | App-Funktionalität | ja | nein |
 
 Health Connect gibt es nur auf Android, die Werte bleiben auf dem Gerät. Ändert sich, was die App erfasst,

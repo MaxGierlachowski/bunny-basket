@@ -16,4 +16,5 @@
   Konto löschen: https://maxgierlachowski.github.io/bunny-basket/delete-account.html. Nichts wird geteilt.
   Erfasst: Name, E-Mail, Nutzer-ID (Pflicht; App-Funktionen, Kontoverwaltung), Gesundheitsinfos (Pflicht; App-Funktionen),
   Fotos und Sprachaufnahmen (optional, nur flüchtig verarbeitet; App-Funktionen), sonstige Nutzerinhalte (Pflicht; App-Funktionen).
+  Ab dem Build mit Support-Chat zusätzlich: „Andere In-App-Nachrichten“ (optional; App-Funktionen, gespeichert, nicht geteilt).
 - Kategorie: Essen & Trinken

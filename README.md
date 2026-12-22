@@ -78,6 +78,10 @@ Du brauchst einen Server mit Docker und eine [Logto](https://logto.io) Instanz f
 
 Die Daten liegen im Volume `/data`.
 
+## Support Chat
+
+„Schreib uns“ und „Feedback geben“ in den Einstellungen landen in einem selbst betriebenen [Chatwoot](https://www.chatwoot.com). Die App spricht nur mit der API (`server/src/support.ts`), die API mit Chatwoot. Nötig sind `CHATWOOT_URL`, `CHATWOOT_INBOX_IDENTIFIER` und `CHATWOOT_HMAC_TOKEN` einer API Inbox mit Identitätsprüfung, als Umgebungsvariablen oder in `/config/support.env`. Ohne sie blendet die App den Chat aus.
+
 ## Releases
 
 | Workflow | Start | Ergebnis |

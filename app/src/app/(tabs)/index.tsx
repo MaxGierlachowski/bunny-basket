@@ -18,6 +18,7 @@ import { kcal, number } from '@/lib/format'
 import { activeKcalToday } from '@/lib/health'
 import { useFoods, useProfile, useRecipes, useRows } from '@/store'
 import { useSettings } from '@/store/settings'
+import { useUnreadReply } from '@/lib/support'
 import { useThemeColors } from '@/theme/colors'
 import { t } from '@/lib/i18n'
 
@@ -28,6 +29,7 @@ export default function Today() {
   const day = today()
   const profile = useProfile()
   const name = useDisplayName()
+  const unread = useUnreadReply()
   const foods = useFoods()
   const recipes = useRecipes()
   const health = useSettings((s) => s.health)
@@ -68,8 +70,9 @@ export default function Today() {
       subtitle={longDate(day)}
       title={t('Heute')}
       trailing={
-        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personBlue }}>
+        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={unread ? t('Einstellungen, neue Antwort vom Team') : t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personBlue }}>
           <Text className="text-[17px] font-bold text-white">{(name || '?').slice(0, 1).toUpperCase()}</Text>
+          {unread ? <View className="absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-2 border-ground bg-accent" /> : null}
         </Pressable>
       }
       footer={<QuickBar />}

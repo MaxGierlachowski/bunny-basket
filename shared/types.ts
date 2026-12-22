@@ -103,3 +103,6 @@ export type Profile = {
 
 /** Household wide settings. */
 export type HouseholdSettings = { id: 'settings'; store: string; route?: Department[] }
+
+/** One message of the support chat (server/src/support.ts, proxied from Chatwoot). */
+export type SupportMessage = { id: number; text: string; fromTeam: boolean; at: number }
