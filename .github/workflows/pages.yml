@@ -6,6 +6,9 @@ on:
   push:
     branches: [main]
     paths: ['site/**', '.github/workflows/pages.yml']
+  # Pull requests only run the check, main publishes.
+  pull_request:
+    paths: ['site/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -14,11 +17,27 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the pages
+        working-directory: site
+        run: |
+          # Self-contained: no external scripts, stylesheets, fonts or images.
+          if grep -Eq '<script[^>]+src="https?://|<link[^>]+rel="(stylesheet|preload|icon)"[^>]+href="https?://|<img[^>]+src="https?://|url\(["'"'"']?https?://' *.html; then echo "::error::external resource"; exit 1; fi
+          # Every local file the pages point to exists. The stores link to privacy.html and delete-account.html.
+          for f in privacy.html delete-account.html assets/og.png $(grep -ohE '(src|href|srcset)="[^"#:$]+\.[a-z0-9]+"' *.html | cut -d'"' -f2 | sort -u); do
+            test -f "$f" || { echo "::error::missing $f"; exit 1; }
+          done
+
   deploy:
+    if: github.ref_name == github.event.repository.default_branch
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages

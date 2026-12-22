@@ -68,7 +68,7 @@ export default function Today() {
       subtitle={longDate(day)}
       title={t('Heute')}
       trailing={
-        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personMax }}>
+        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personBlue }}>
           <Text className="text-[17px] font-bold text-white">{(name || '?').slice(0, 1).toUpperCase()}</Text>
         </Pressable>
       }

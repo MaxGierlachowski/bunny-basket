@@ -57,7 +57,7 @@ export default function Settings() {
       <Group>
         <ListRow
           left={
-            <View className="size-11 items-center justify-center rounded-full" style={{ backgroundColor: c.personMax }}>
+            <View className="size-11 items-center justify-center rounded-full" style={{ backgroundColor: c.personBlue }}>
               <Text className="text-[18px] font-bold text-white">{name.slice(0, 1).toUpperCase()}</Text>
             </View>
           }

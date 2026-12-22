@@ -1,25 +1,461 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bunny Basket</title><link rel="icon" href="favicon.png"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>body{font-family:-apple-system,system-ui,sans-serif;background:#f5f7f2;color:#1c2a22;max-width:720px;margin:0 auto;padding:32px 20px;line-height:1.6}h1,h2{color:#2f7a4b}a{color:#2f7a4b}img.logo{width:96px;height:96px;border-radius:22px}footer{margin-top:48px;font-size:14px;color:#56665c}</style></head><body>
-<img class="logo" src="icon.png" alt="Bunny Basket Hase mit Einkaufskorb">
-<h1>Bunny Basket</h1>
-<p>Rezeptbuch, Wochenplan, Einkaufsliste nach Laufweg und Kalorien Tracker in einer App. Für deinen Haushalt, zu zweit, ohne Werbung.</p>
-<ul>
-<li>Rezepte anlegen, aus Links importieren oder auf Chefkoch entdecken, mit Kalorien und Makros pro Portion</li>
-<li>Die Woche planen und die Zutaten mit einem Tipp auf die Einkaufsliste setzen</li>
-<li>Einkaufsliste nach dem Laufweg österreichischer Supermärkte, die beim Einkaufen mitlernt</li>
-<li>Kalorien loggen: Produkte per Barcode, Rezepte und feste Mahlzeiten mit eigener Portion</li>
-<li>Rezepte, Plan und Liste im Haushalt teilen, Tagebuch und Ziel bleiben privat</li>
-</ul>
-<h2>Hilfe</h2>
-<p>Fragen, Fehler oder Wünsche: <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></p>
-<hr id="en">
-<p>A recipe book, week plan, shopping list in aisle order and calorie tracker in one app. For your household, together, without ads. In English and German.</p>
-<ul>
-<li>Create recipes, import them from links or discover them on Chefkoch, with calories and macros per portion</li>
-<li>Plan the week and put the ingredients on the shopping list with one tap</li>
-<li>A shopping list in the aisle order of Austrian supermarkets that learns while you shop</li>
-<li>Log calories: products by barcode, recipes and fixed meals with your own portion</li>
-<li>Share recipes, plan and list in your household; diary and goal stay private</li>
-</ul>
-<p>Questions, bugs or wishes: <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a></p>
-<footer><a href="privacy.html">Datenschutz / Privacy</a> · <a href="delete-account.html">Konto löschen / Delete account</a></footer>
-</body></html>
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Bunny Basket: Vom Rezept bis zur Kassa</title>
+  <meta name="description" content="Rezeptbuch, Wochenplan, Einkaufsliste nach Laufweg und Kalorien Tracker in einer App. Kostenlos, ohne Werbung und Open Source.">
+  <meta name="theme-color" content="#f5f7f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#141816" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://maxgierlachowski.github.io/bunny-basket/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://maxgierlachowski.github.io/bunny-basket/">
+  <meta property="og:title" content="Bunny Basket: Vom Rezept bis zur Kassa">
+  <meta property="og:description" content="Rezeptbuch, Wochenplan, Einkaufsliste nach Laufweg und Kalorien Tracker in einer App.">
+  <meta property="og:image" content="https://maxgierlachowski.github.io/bunny-basket/assets/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="preload" href="assets/fonts/nunito-800.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/fonts/nunito-400.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face { font-family: Nunito; font-weight: 400; font-display: swap; src: url(assets/fonts/nunito-400.woff2) format('woff2'); }
+    @font-face { font-family: Nunito; font-weight: 700; font-display: swap; src: url(assets/fonts/nunito-700.woff2) format('woff2'); }
+    @font-face { font-family: Nunito; font-weight: 800; font-display: swap; src: url(assets/fonts/nunito-800.woff2) format('woff2'); }
+
+    /* The app's own colours, see app/src/global.css */
+    :root {
+      --ground: #f5f7f2; --surface: #ffffff; --surface-2: #eaeee6; --line: #dde3d9; --ink: #1c2620; --ink-2: #5a645e;
+      --primary: #2f7a4b; --on-primary: #ffffff; --primary-soft: #e3f0e6; --accent: #e8743b; --on-accent: #1c2620; --wheat: #f6eed8;
+      --shadow: 0 18px 40px -24px rgba(28, 38, 32, .35);
+      --ease: cubic-bezier(.3, 1.3, .6, 1);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --ground: #141816; --surface: #1e2320; --surface-2: #272d29; --line: #323934; --ink: #f1f3ee; --ink-2: #a9b3ac;
+        --primary: #7bd39a; --on-primary: #0f2418; --primary-soft: #1d3324; --accent: #f2915a; --wheat: #332b1a;
+        --shadow: 0 18px 40px -20px rgba(0, 0, 0, .7);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; scroll-padding-top: 80px; -webkit-text-size-adjust: 100%; }
+    body { margin: 0; background: var(--ground); color: var(--ink); font: 400 18px/1.6 Nunito, system-ui, sans-serif; overflow-x: hidden; }
+    img, svg { display: block; max-width: 100%; }
+    img { height: auto; }
+    a { color: inherit; }
+    button { font: inherit; color: inherit; }
+    h1, h2, h3, p, figure { margin: 0; }
+    h1, h2, h3 { font-weight: 800; line-height: 1.1; letter-spacing: -.015em; text-wrap: balance; }
+    h2 { font-size: clamp(32px, 4.6vw, 50px); }
+    h3 { font-size: 21px; line-height: 1.25; letter-spacing: 0; }
+    .wrap { width: min(1120px, 100% - 40px); margin: 0 auto; }
+    .soft { color: var(--ink-2); }
+    .lead { font-size: 20px; color: var(--ink-2); max-width: 46ch; }
+    :focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; border-radius: 10px; }
+    .skip { position: absolute; left: -999px; }
+    .skip:focus { left: 12px; top: 12px; z-index: 9; padding: 8px 14px; background: var(--surface); }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 52px; padding: 0 24px; border-radius: 16px; font-weight: 800; text-decoration: none; background: var(--primary-soft); color: var(--primary); }
+    .btn.main { background: var(--primary); color: var(--on-primary); }
+    .btn:hover { filter: brightness(1.06); }
+    .chip { min-height: 44px; padding: 0 16px; border: 0; border-radius: 99px; background: var(--surface-2); font-weight: 700; font-size: 16px; cursor: pointer; }
+    .chip[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+
+    nav { position: sticky; top: 0; z-index: 5; background: var(--ground); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; gap: 26px; height: 68px; }
+    .brand { display: flex; align-items: center; gap: 10px; margin-right: auto; font-weight: 800; font-size: 21px; text-decoration: none; white-space: nowrap; }
+    .brand img { width: 38px; height: 38px; border-radius: 10px; }
+    nav a.link { font-weight: 700; font-size: 16px; text-decoration: none; color: var(--ink-2); }
+    nav a.link:hover { color: var(--ink); }
+    .lang { min-width: 44px; min-height: 44px; border: 0; background: none; font-weight: 800; font-size: 16px; cursor: pointer; color: var(--primary); }
+    @media (max-width: 760px) { nav a.link:not(.keep) { display: none; } nav .wrap { gap: 14px; } }
+    @media (max-width: 380px) { nav a.link.keep { display: none; } }
+
+    header { padding: 72px 0 96px; }
+    header .wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 64px; align-items: center; }
+    h1 { font-size: clamp(46px, 7vw, 82px); line-height: 1; letter-spacing: -.03em; }
+    header .lead { margin: 26px 0 32px; }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; }
+    .stores { margin-top: 18px; font-size: 16px; color: var(--ink-2); }
+    @media (max-width: 940px) { header { padding: 40px 0 72px; } header .wrap { grid-template-columns: 1fr; gap: 44px; } }
+
+    /* The supermarket: a list walked from the entrance to the checkout */
+    .market { padding: 20px; border-radius: 28px; background: var(--surface); box-shadow: var(--shadow); }
+    .market .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+    .floor { position: relative; aspect-ratio: 40 / 45; margin: 16px 0 14px; border-radius: 20px; background: var(--wheat); }
+    .floor > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .shelf { fill: var(--surface); opacity: .75; }
+    .way, .done { fill: none; stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; }
+    .way { stroke: var(--accent); stroke-opacity: .32; stroke-dasharray: 1 15; }
+    .done { stroke: var(--primary); }
+    .sign { fill: var(--ink-2); font: 800 13px Nunito, sans-serif; }
+    .item { position: absolute; width: 19.5%; aspect-ratio: 1; margin: -9.75% 0 0 -9.75%; padding: 0; border: 0; border-radius: 24%; background: var(--accent); color: var(--on-accent); cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: 12px; font-weight: 800; line-height: 1.1;
+      transition: left .7s var(--ease), top .7s var(--ease), background .25s, color .25s; }
+    .item img { width: 46%; }
+    .item.got { background: var(--primary-soft); color: var(--primary); }
+    .item.got img { opacity: .45; }
+    .walker { position: absolute; width: 17%; margin: -23% 0 0 -8.5%; pointer-events: none; filter: drop-shadow(0 6px 6px rgba(28, 38, 32, .25)); }
+    .market .foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .market .foot p { font-size: 16px; font-weight: 700; }
+    @media (max-width: 480px) { .market { padding: 14px; } .item { width: 23%; margin: -11.5% 0 0 -11.5%; font-size: 11px; } .walker { width: 19%; margin: -26% 0 0 -9.5%; } .sign { font-size: 17px; } }
+
+    section { padding: 96px 0; }
+    section.tint { background: var(--surface-2); }
+    .head { max-width: 700px; margin-bottom: 48px; }
+    .head p { margin-top: 16px; }
+    @media (max-width: 760px) { section { padding: 68px 0; } }
+
+    /* The loop */
+    .loop { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 32px; }
+    .loop li { position: relative; }
+    .loop img { width: 60px; height: 60px; margin-bottom: 18px; }
+    .loop li:not(:last-child)::after { content: ''; position: absolute; left: 76px; right: -16px; top: 29px; border-top: 4px dotted var(--accent); opacity: .5; }
+    .loop p { margin-top: 8px; color: var(--ink-2); font-size: 17px; }
+    @media (max-width: 860px) {
+      .loop { grid-template-columns: 1fr; gap: 34px; }
+      .loop li { padding-left: 84px; } .loop img { position: absolute; left: 0; top: 0; margin: 0; }
+      .loop li:not(:last-child)::after { left: 28px; right: auto; top: 70px; bottom: -24px; border-top: 0; border-left: 4px dotted var(--accent); }
+    }
+
+    .phones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 26px; }
+    .phone img { width: 100%; border-radius: 30px; border: 7px solid #232a26; background: var(--ground); }
+    .phone figcaption { margin-top: 14px; font-size: 16px; line-height: 1.45; color: var(--ink-2); }
+    .phone b { display: block; color: var(--ink); font-size: 18px; }
+    @media (max-width: 860px) {
+      .phones { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: 18px; margin: 0 -20px; padding: 0 20px 12px; }
+      .phone { flex: 0 0 min(270px, 74vw); scroll-snap-align: center; }
+    }
+
+    .split { display: grid; grid-template-columns: 1fr 1fr; gap: 72px; align-items: center; }
+    .split .lead { margin-top: 18px; }
+    @media (max-width: 860px) { .split { grid-template-columns: 1fr; gap: 40px; } }
+    .points { margin: 28px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+    .points li { padding-left: 34px; position: relative; }
+    .points li::before { content: ''; position: absolute; left: 4px; top: 8px; width: 16px; height: 8px; border: solid var(--primary); border-width: 0 0 4px 4px; border-radius: 2px; transform: rotate(-45deg); }
+
+    /* Calories */
+    .day { padding: 28px; border-radius: 28px; background: var(--surface); box-shadow: var(--shadow); }
+    .ring { position: relative; width: 210px; margin: 0 auto 24px; }
+    .ring circle { fill: none; stroke-width: 18; stroke: var(--surface-2); }
+    .ring circle + circle { stroke: var(--accent); stroke-linecap: round; transform: rotate(-90deg); transform-origin: center; transition: stroke-dashoffset .8s cubic-bezier(.3, .9, .4, 1); }
+    .ring div { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; line-height: 1.2; }
+    .ring b { font-size: 42px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .meals { display: grid; gap: 8px; }
+    .meal { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 64px; padding: 8px 16px 8px 10px; border: 0; border-radius: 18px; background: var(--surface-2); text-align: left; cursor: pointer; font-weight: 700; line-height: 1.3; }
+    .meal img { width: 44px; height: 44px; padding: 6px; border-radius: 12px; background: var(--wheat); }
+    .meal span { flex: 1; } .meal em { font-style: normal; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+    .meal[aria-pressed="true"] { background: var(--primary-soft); box-shadow: inset 0 0 0 2px var(--primary); }
+
+    pre { margin: 0; padding: 24px; border-radius: 20px; background: #1c2620; color: #e8efe8; font: 15px/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; overflow-x: auto; }
+    pre i { font-style: normal; color: #8fa596; }
+
+    .faq { max-width: 780px; }
+    details { border-bottom: 1px solid var(--line); }
+    summary { padding: 20px 0; font-weight: 800; font-size: 19px; cursor: pointer; }
+    details p { padding: 0 0 22px; color: var(--ink-2); max-width: 64ch; }
+
+    .final { display: flex; align-items: center; gap: 48px; }
+    .final img { width: 210px; flex: none; }
+    .final .lead { margin: 14px 0 26px; }
+    @media (max-width: 640px) { .final { flex-direction: column; align-items: flex-start; gap: 24px; } .final img { width: 150px; } }
+
+    footer { padding: 32px 0 48px; border-top: 1px solid var(--line); font-size: 16px; color: var(--ink-2); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 10px 26px; }
+    footer p { flex-basis: 100%; font-size: 15px; }
+
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main" data-en="Skip to content">Zum Inhalt</a>
+  <nav aria-label="Navigation">
+    <div class="wrap">
+      <a class="brand" href="#top"><img src="favicon.png" alt="" width="38" height="38">Bunny Basket</a>
+      <a class="link" href="#app" data-en="The app">Die App</a>
+      <a class="link" href="#open" data-en="Open source">Open Source</a>
+      <a class="link" href="#faq" data-en="Questions">Fragen</a>
+      <a class="link keep" href="https://github.com/MaxGierlachowski/bunny-basket">GitHub</a>
+      <button class="lang" type="button" id="lang" aria-label="Switch to English">EN</button>
+    </div>
+  </nav>
+
+  <main id="main">
+    <header id="top">
+      <div class="wrap">
+        <div>
+          <h1 data-en="From recipe to checkout.">Vom Rezept bis zur Kassa.</h1>
+          <p class="lead" data-en="Bunny Basket is a recipe book, week plan, shopping list and calorie tracker in one app. It sorts your list the way you walk through the supermarket.">Bunny Basket ist Rezeptbuch, Wochenplan, Einkaufsliste und Kalorien Tracker in einer App. Die Liste sortiert sich so, wie du durch den Supermarkt gehst.</p>
+          <div class="cta">
+            <a class="btn main" href="https://github.com/MaxGierlachowski/bunny-basket/releases/latest" data-en="Download for Android">Für Android laden</a>
+            <a class="btn" href="https://github.com/MaxGierlachowski/bunny-basket" data-en="View the code">Code ansehen</a>
+          </div>
+          <!-- Once the apps are live: link both store pages here. -->
+          <p class="stores" data-en="Coming soon to the App Store and Google Play.">Bald auch im App Store und bei Google Play.</p>
+        </div>
+
+        <div class="market">
+          <div class="chips" role="group" aria-label="Supermarkt" data-en-label="Supermarket" id="chains"></div>
+          <div class="floor" id="floor">
+            <svg viewBox="0 0 400 450" aria-hidden="true">
+              <rect class="shelf" x="20" y="142" width="290" height="22" rx="11"/>
+              <rect class="shelf" x="90" y="277" width="290" height="22" rx="11"/>
+              <path class="way" d="M22 85H345Q365 85 365 105V200Q365 220 345 220H55Q35 220 35 240V335Q35 355 55 355H345Q365 355 365 375V412"/>
+              <path class="done" id="trail" d="M22 85H345Q365 85 365 105V200Q365 220 345 220H55Q35 220 35 240V335Q35 355 55 355H345Q365 355 365 375V412"/>
+              <text class="sign" x="16" y="28" data-en="Entrance">Eingang</text>
+              <text class="sign" x="340" y="425" text-anchor="end" data-en="Checkout">Kassa</text>
+            </svg>
+            <img class="walker" id="walker" src="assets/art/basket.webp" alt="" width="291" height="481">
+          </div>
+          <div class="foot">
+            <p id="count" aria-live="polite"></p>
+            <button class="chip" type="button" id="again" data-en="Shop again">Nochmal einkaufen</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <section class="tint">
+      <div class="wrap">
+        <div class="head">
+          <h2 data-en="One round trip instead of five apps">Ein Kreislauf statt fünf Apps</h2>
+          <p class="lead" data-en="Every step knows the next one, so you never type anything twice.">Jeder Schritt kennt den nächsten. Du tippst nichts doppelt.</p>
+        </div>
+        <ol class="loop">
+          <li><img src="assets/food/open-book.svg" alt=""><h3 data-en="Collect recipes">Rezepte sammeln</h3><p data-en="Write your own, paste a link or discover new ones.">Eigene anlegen, per Link übernehmen oder neue entdecken.</p></li>
+          <li><img src="assets/food/spiral-calendar.svg" alt=""><h3 data-en="Plan the week">Woche planen</h3><p data-en="Breakfast, lunch, dinner. Cook once, eat twice.">Frühstück, Mittag, Abend. Einmal kochen, zweimal essen.</p></li>
+          <li><img src="assets/food/shopping-cart.svg" alt=""><h3 data-en="Go shopping">Einkaufen gehen</h3><p data-en="The ingredients land on the list, added up and in order.">Die Zutaten landen auf der Liste, zusammengezählt und sortiert.</p></li>
+          <li><img src="assets/food/fork-and-knife-with-plate.svg" alt=""><h3 data-en="Tap “Eaten”">„Gegessen“ tippen</h3><p data-en="The calories come straight from the recipe.">Die Kalorien kommen direkt aus dem Rezept.</p></li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="app">
+      <div class="wrap">
+        <div class="head">
+          <h2 data-en="Four tabs, nothing hidden">Vier Tabs, nichts versteckt</h2>
+          <p class="lead" data-en="In German and English, light and dark. Your list also works in a supermarket without reception.">Auf Deutsch und Englisch, hell und dunkel. Die Liste funktioniert auch im Supermarkt ohne Empfang.</p>
+        </div>
+        <div class="phones" id="phones">
+          <figure class="phone" data-shot="today"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/today-de-dark.webp"><img src="assets/shots/today-de-light.webp" alt="Heute: Kalorienring, Makros und geplante Mahlzeiten" data-en-alt="Today: calorie ring, macros and planned meals" width="780" height="1688" loading="lazy"></picture><figcaption><b data-en="Today">Heute</b><span data-en="What is planned and what is left.">Was ansteht und was noch übrig ist.</span></figcaption></figure>
+          <figure class="phone" data-shot="plan"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/plan-de-dark.webp"><img src="assets/shots/plan-de-light.webp" alt="Wochenplan mit Mahlzeiten pro Tag" data-en-alt="Week plan with meals for each day" width="780" height="1688" loading="lazy"></picture><figcaption><b>Plan</b><span data-en="This week and the next.">Diese Woche und die nächste.</span></figcaption></figure>
+          <figure class="phone" data-shot="recipes"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/recipes-de-dark.webp"><img src="assets/shots/recipes-de-light.webp" alt="Rezeptbuch mit Filtern" data-en-alt="Recipe book with filters" width="780" height="1688" loading="lazy"></picture><figcaption><b data-en="Recipes">Rezepte</b><span data-en="Your book, including meal prep.">Dein Kochbuch, Meal Prep inklusive.</span></figcaption></figure>
+          <figure class="phone" data-shot="list"><picture><source media="(prefers-color-scheme: dark)" srcset="assets/shots/list-de-dark.webp"><img src="assets/shots/list-de-light.webp" alt="Einkaufsliste nach Abteilungen" data-en-alt="Shopping list by department" width="780" height="1688" loading="lazy"></picture><figcaption><b data-en="List">Liste</b><span data-en="Big tiles for one hand.">Große Kacheln für eine Hand.</span></figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="tint">
+      <div class="wrap split">
+        <div>
+          <h2 data-en="Log calories without the homework">Kalorien loggen ohne Hausaufgaben</h2>
+          <p class="lead" data-en="What you planned and cooked only needs one tap. Try it.">Was du geplant und gekocht hast, braucht nur einen Tipp. Probier es aus.</p>
+          <ul class="points">
+            <li data-en="Scan barcodes, with products from Open Food Facts">Barcodes scannen, mit Produkten aus Open Food Facts</li>
+            <li data-en="Thousands of basic foods from the German nutrient database (BLS)">Tausende Grundnahrungsmittel aus dem Bundeslebensmittelschlüssel</li>
+            <li data-en="Share recipes, plan and list; your diary and goal stay yours">Rezepte, Plan und Liste teilen, Tagebuch und Ziel bleiben bei dir</li>
+            <li data-en="Optional: Buddy, an AI helper that runs on your own key">Auf Wunsch: Buddy, ein KI Helfer mit deinem eigenen Schlüssel</li>
+          </ul>
+        </div>
+        <div class="day">
+          <div class="ring">
+            <svg viewBox="0 0 210 210" aria-hidden="true"><circle cx="105" cy="105" r="92"/><circle id="arc" cx="105" cy="105" r="92" pathLength="100" stroke-dasharray="100 200"/></svg>
+            <div aria-live="polite"><b id="left"></b><span class="soft" data-en="kcal left">kcal übrig</span></div>
+          </div>
+          <div class="meals" id="meals">
+            <button class="meal" type="button" aria-pressed="true" data-kcal="392"><img src="assets/food/bowl-with-spoon.svg" alt=""><span data-en="Overnight oats with berries">Overnight Oats mit Beeren</span><em>392 kcal</em></button>
+            <button class="meal" type="button" aria-pressed="false" data-kcal="496"><img src="assets/food/bento-box.svg" alt=""><span data-en="Chicken rice bowl">Hühner Reis Bowl</span><em>496 kcal</em></button>
+            <button class="meal" type="button" aria-pressed="false" data-kcal="662"><img src="assets/food/curry-rice.svg" alt=""><span data-en="Red lentil curry">Rotes Linsencurry</span><em>662 kcal</em></button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="open">
+      <div class="wrap split">
+        <div>
+          <h2 data-en="Open source, app and server">Open Source, App und Server</h2>
+          <p class="lead" data-en="No ads, no trackers. You can read every line, change it or run the server at home.">Keine Werbung, keine Tracker. Du kannst jede Zeile lesen, ändern oder den Server zu Hause betreiben.</p>
+          <ul class="points">
+            <li data-en="Free to use, change and share under the AGPL 3.0">Frei nutzen, ändern und teilen unter der AGPL 3.0</li>
+            <li data-en="Expo app for Android and iPhone">Expo App für Android und iPhone</li>
+            <li data-en="A small API with SQLite in one Docker container">Kleine API mit SQLite in einem Docker Container</li>
+            <li><span data-en="Connect your shopping list to your own scripts:">Einkaufsliste mit eigenen Skripten verbinden:</span> <a href="https://github.com/MaxGierlachowski/bunny-basket/blob/main/docs/api.md">API</a></li>
+          </ul>
+        </div>
+        <pre tabindex="0"><code><i data-en="# Start the server">&#35; Server starten</i>
+git clone https://github.com/\
+MaxGierlachowski/bunny-basket
+cd bunny-basket
+docker compose up -d
+
+<i data-en="# Start the app">&#35; App starten</i>
+cd app &amp;&amp; npm install &amp;&amp; npm start</code></pre>
+      </div>
+    </section>
+
+    <section class="tint" id="faq">
+      <div class="wrap">
+        <div class="head"><h2 data-en="Good to know">Gut zu wissen</h2></div>
+        <div class="faq">
+          <details><summary data-en="What does it cost?">Was kostet die App?</summary><p data-en="Bunny Basket is currently free, without ads. Buddy and photo estimates use your own key with an AI provider, which may charge you for it.">Bunny Basket ist derzeit kostenlos und ohne Werbung. Buddy und Foto Schätzungen nutzen deinen eigenen Schlüssel bei einem KI Anbieter, der dafür etwas verrechnen kann.</p></details>
+          <details><summary data-en="Which supermarkets are included?">Welche Supermärkte sind dabei?</summary><p data-en="Billa, Billa Plus, Spar, Interspar, Hofer, Lidl, Penny, MPreis and Unimarkt. The routes are templates of a typical branch. The app learns your branch from the order in which you tick things off.">Billa, Billa Plus, Spar, Interspar, Hofer, Lidl, Penny, MPreis und Unimarkt. Die Laufwege sind Vorlagen für eine typische Filiale. Deine Filiale lernt die App aus der Reihenfolge, in der du abhakst.</p></details>
+          <details><summary data-en="Can we use it together?">Können wir sie gemeinsam nutzen?</summary><p data-en="Yes. Invite people into your household with a code. You share recipes, plan and shopping list. Diary and calorie goal stay private.">Ja. Mit einem Code lädst du andere in deinen Haushalt ein. Ihr teilt Rezepte, Plan und Einkaufsliste. Tagebuch und Kalorienziel bleiben privat.</p></details>
+          <details><summary data-en="How do I install the APK?">Wie installiere ich die APK?</summary><p data-en="Download it on your Android phone, open it and allow installs from this source.">Lade sie auf dein Android Handy, öffne sie und erlaube die Installation aus dieser Quelle.</p></details>
+          <details><summary data-en="Where can I get help?">Wo bekomme ich Hilfe?</summary><p><span data-en="Write to">Schreib an</span> <a href="mailto:play-store@alias.mxgi.io">play-store@alias.mxgi.io</a> <span data-en="or open an issue on">oder eröffne ein Issue auf</span> <a href="https://github.com/MaxGierlachowski/bunny-basket/issues">GitHub</a>.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap final">
+        <img src="assets/art/eating.webp" alt="Hase mit einer Schüssel Salat" data-en-alt="Bunny with a bowl of salad" width="326" height="480" loading="lazy">
+        <div>
+          <h2 data-en="What’s for dinner?">Was gibt’s heute Abend?</h2>
+          <p class="lead" data-en="Plan it now, and shopping is almost done.">Plan es jetzt, dann ist der Einkauf schon halb erledigt.</p>
+          <a class="btn main" href="https://github.com/MaxGierlachowski/bunny-basket/releases/latest" data-en="Download for Android">Für Android laden</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <a href="privacy.html" data-en="Privacy" data-en-href="privacy.html#en">Datenschutz</a>
+      <a href="delete-account.html" data-en="Delete account" data-en-href="delete-account.html#en">Konto löschen</a>
+      <a href="https://github.com/MaxGierlachowski/bunny-basket">GitHub</a>
+      <a href="https://maxgierlachowski.github.io/bunny-sip/" data-en="Bunny Sip, the drink tracker">Bunny Sip, der Trink Tracker</a>
+      <p data-en="An independent project, not connected to the supermarkets named here. Emoji: Fluent Emoji by Microsoft (MIT).">Ein unabhängiges Projekt ohne Verbindung zu den genannten Supermärkten. Emoji: Fluent Emoji von Microsoft (MIT).</p>
+    </div>
+  </footer>
+
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let lang = 'de'
+
+    // Supermarket. Routes as in shared/aisles.ts, reduced to the departments of these nine items.
+    const ITEMS = {
+      paprika: ['bell-pepper', 'Paprika', 'Pepper'], brot: ['bread', 'Brot', 'Bread'], huhn: ['poultry-leg', 'Huhn', 'Chicken'],
+      milch: ['glass-of-milk', 'Milch', 'Milk'], nudeln: ['spaghetti', 'Nudeln', 'Pasta'], schoko: ['chocolate-bar', 'Schoko', 'Choc'],
+      saft: ['beverage-box', 'Saft', 'Juice'], schwamm: ['sponge', 'Schwamm', 'Sponge'], beeren: ['blueberries', 'Beeren', 'Berries'],
+    }
+    const ROUTES = {
+      Billa: 'paprika brot huhn milch nudeln schoko saft schwamm beeren',
+      Spar: 'paprika brot milch huhn nudeln schoko schwamm saft beeren',
+      Hofer: 'paprika brot milch huhn nudeln schoko beeren saft schwamm',
+    }
+    const STOPS = [[80, 85], [200, 85], [320, 85], [320, 220], [200, 220], [80, 220], [80, 355], [200, 355], [320, 355]]
+    const SECONDS = 8
+    let chain = 'Billa'
+    let walk = 0
+
+    const trail = $('trail')
+    const length = trail.getTotalLength()
+    trail.style.strokeDasharray = length
+    /** How far along the way each stop is. */
+    const reached = STOPS.map(([x, y]) => {
+      let best = 0, gap = Infinity
+      for (let at = 0; at <= length; at += 2) {
+        const p = trail.getPointAtLength(at), d = Math.hypot(p.x - x, p.y - y)
+        if (d < gap) [best, gap] = [at, d]
+      }
+      return best
+    })
+
+    for (const [id, [icon]] of Object.entries(ITEMS)) {
+      const tile = document.createElement('button')
+      tile.type = 'button'; tile.className = 'item'; tile.id = id
+      tile.innerHTML = `<img src="assets/food/${icon}.svg" alt=""><span></span>`
+      tile.onclick = () => { tick(tile, !tile.classList.contains('got')); count() }
+      $('floor').insertBefore(tile, $('walker'))
+    }
+    for (const name of Object.keys(ROUTES)) {
+      const chip = document.createElement('button')
+      chip.type = 'button'; chip.className = 'chip'; chip.textContent = name
+      chip.onclick = () => { chain = name; shop() }
+      $('chains').append(chip)
+    }
+    const tiles = () => ROUTES[chain].split(' ').map($)
+    const tick = (tile, got) => { tile.classList.toggle('got', got); tile.setAttribute('aria-pressed', got) }
+
+    function count() {
+      const got = tiles().filter((t) => t.classList.contains('got')).length
+      $('count').textContent = got === 9 ? (lang === 'de' ? 'Alles im Korb!' : 'All in the basket!') : lang === 'de' ? `${got} von 9 im Korb` : `${got} of 9 in the basket`
+    }
+    function stand(at) {
+      const p = trail.getPointAtLength(at)
+      $('walker').style.left = p.x / 4 + '%'
+      $('walker').style.top = p.y / 4.5 + '%'
+      trail.style.strokeDashoffset = length - at
+    }
+    function arrange() {
+      for (const chip of $('chains').children) chip.setAttribute('aria-pressed', chip.textContent === chain)
+      tiles().forEach((tile, i) => {
+        tile.style.left = STOPS[i][0] / 4 + '%'
+        tile.style.top = STOPS[i][1] / 4.5 + '%'
+        tick(tile, false)
+      })
+      stand(0); count()
+    }
+    /** One walk from the entrance to the checkout, ticking off what the bunny passes. */
+    function shop() {
+      cancelAnimationFrame(walk)
+      arrange()
+      if (calm) return
+      const start = performance.now() + 900
+      let next = 0
+      const step = (now) => {
+        const at = Math.min(Math.max((now - start) / 1000 / SECONDS, 0), 1) * length
+        stand(at)
+        while (next < 9 && at >= reached[next]) { tick(tiles()[next++], true); count() }
+        if (at < length) walk = requestAnimationFrame(step)
+      }
+      walk = requestAnimationFrame(step)
+    }
+    $('again').onclick = shop
+    arrange()
+    new IntersectionObserver(([entry], seen) => { if (entry.isIntersecting) { seen.disconnect(); shop() } }, { threshold: .5 }).observe($('floor'))
+
+    // Calories
+    const GOAL = 2100
+    function eat() {
+      const eaten = [...document.querySelectorAll('.meal[aria-pressed="true"]')].reduce((sum, m) => sum + Number(m.dataset.kcal), 0)
+      $('left').textContent = (GOAL - eaten).toLocaleString(lang === 'de' ? 'de-DE' : 'en-GB')
+      $('arc').style.strokeDashoffset = 100 - (eaten / GOAL) * 100
+      $('arc').style.opacity = eaten ? 1 : 0
+    }
+    $('meals').onclick = (e) => {
+      const meal = e.target.closest('.meal')
+      if (!meal) return
+      meal.setAttribute('aria-pressed', meal.getAttribute('aria-pressed') !== 'true')
+      eat()
+    }
+
+    // Language: German is in the page, English in data-en, data-en-alt, data-en-label and data-en-href.
+    const TEXTS = [['en', 'textContent'], ['enAlt', 'alt'], ['enLabel', 'ariaLabel'], ['enHref', 'href']].flatMap(([key, prop]) =>
+      [...document.querySelectorAll(`[data-${key.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase())}]`)].map((el) => ({ el, prop, de: el[prop], en: el.dataset[key] })))
+    const TITLE = { de: document.title, en: 'Bunny Basket: From recipe to checkout' }
+    function setLang(to) {
+      lang = to
+      document.documentElement.lang = lang
+      document.title = TITLE[lang]
+      for (const t of TEXTS) t.el[t.prop] = t[lang]
+      for (const [id, [, de, en]] of Object.entries(ITEMS)) $(id).lastChild.textContent = lang === 'de' ? de : en
+      for (const phone of document.querySelectorAll('.phone')) {
+        const shot = `assets/shots/${phone.dataset.shot}-${lang}`
+        phone.querySelector('source').srcset = `${shot}-dark.webp`
+        phone.querySelector('img').src = `${shot}-light.webp`
+      }
+      $('lang').textContent = lang === 'de' ? 'EN' : 'DE'
+      $('lang').ariaLabel = lang === 'de' ? 'Switch to English' : 'Auf Deutsch wechseln'
+      count(); eat()
+    }
+    const saved = (() => { try { return localStorage.getItem('lang') } catch { return null } })()
+    setLang(saved || (navigator.language.startsWith('de') ? 'de' : 'en'))
+    $('lang').onclick = () => { setLang(lang === 'de' ? 'en' : 'de'); try { localStorage.setItem('lang', lang) } catch {} }
+  </script>
+</body>
+</html>
