@@ -27,7 +27,7 @@ concurrency:
 
 jobs:
   bundle:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
     defaults:
       run:
@@ -38,6 +38,7 @@ jobs:
     steps:
       # The release bundle for all ABIs fills the default runner disk ("No space left on device").
       - name: Free disk space
+        if: runner.environment == 'github-hosted'
         working-directory: /
         run: |
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/share/swift
