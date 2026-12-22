@@ -36,17 +36,20 @@ function Navigation() {
 
   if (!ready) return null
 
+  // Without redirectTo the router falls back to the open route with the shortest name (callback, demo).
+  const start = !signedIn ? 'welcome' : onboarded ? '(tabs)' : 'onboarding'
+
   return (
     <>
       <StatusBar style="auto" />
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.ground } }}>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={!signedIn} redirectTo={start}>
           <Stack.Screen name="welcome" />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !onboarded}>
+        <Stack.Protected guard={signedIn && !onboarded} redirectTo={start}>
           <Stack.Screen name="onboarding" />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && onboarded}>
+        <Stack.Protected guard={signedIn && onboarded} redirectTo={start}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="add" options={sheet([0.62])} />
           <Stack.Screen name="log/index" options={sheet([0.92])} />
@@ -78,7 +81,6 @@ function Navigation() {
           <Stack.Screen name="settings/api" />
           <Stack.Screen name="goal-reached" options={sheet([0.55])} />
         </Stack.Protected>
-        {/* Last, so it is never the fallback screen when a guard hides "/" */}
         <Stack.Screen name="callback" options={{ animation: 'none' }} />
         <Stack.Screen name="demo" options={{ animation: 'none' }} />
       </Stack>
