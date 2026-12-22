@@ -14,6 +14,7 @@ Nutrition app: recipes, week plan, shopping list sorted by Austrian supermarket 
 ## Rules
 
 - The repo is public: no secrets, private data, server internals or planning notes in code, commits, pull requests or CI logs. No self-hosted runners.
+- Licence is AGPL 3.0. Only add dependencies and data that are compatible with it and list data sources in the README.
 - No water or drink tracking anywhere. Bunny Sip does that.
 - Store presets are Austrian chains (`shared/aisles.ts`).
 - Colour tokens in `app/src/global.css` and `app/src/theme/colors.ts` mirror the Doop tokens; change all three together. Only the two person colours have other names there.

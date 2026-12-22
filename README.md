@@ -90,7 +90,9 @@ Vor jedem Upload in die Stores `ios.buildNumber` und `android.versionCode` in `a
 
 ## Daten und Lizenzen
 
-Der Code steht unter der [MIT Lizenz](LICENSE). Name, Logo und Hasen Grafiken (`app/assets`, `site/assets/art`, `store/graphics`) sind davon ausgenommen.
+Copyright © 2026 MaxGierlachowski. Der Code steht unter der [GNU AGPL 3.0](LICENSE): Du darfst ihn nutzen, ändern und weitergeben. Wer eine geänderte Version verbreitet oder als Dienst anbietet, muss deren Code ebenfalls unter der AGPL offenlegen. Name, Logo und Hasen Grafiken (`app/assets`, `site/assets/art`, `store/graphics`) sind davon ausgenommen.
+
+Für Beiträge gelten die Regeln in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 | Quelle | Lizenz |
 | --- | --- |
