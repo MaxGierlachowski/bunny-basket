@@ -5,6 +5,7 @@ import { useSettings } from '@/store/settings'
 import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
+import { useSupport } from './support'
 import { startAutoSync } from './sync'
 
 const config = {
@@ -60,6 +61,7 @@ function Bridge({ children }: { children: ReactNode }) {
         if (demo) return stopDemo()
         await signOut(REDIRECT_URI).catch(() => undefined)
         useApp.getState().reset()
+        useSupport.setState({ messages: [] })
       },
     }),
     [isInitialized, isAuthenticated, demo, claims, signIn, signOut],

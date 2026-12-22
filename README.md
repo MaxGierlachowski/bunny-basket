@@ -22,6 +22,10 @@ cd server && npm install && npm run dev  # API auf :8787
 
 Eigene Logto Instanz in Dokploy (`auth.bunny-basket.hosting.home.mxgi.io`). Die App meldet sich als native App `bunnybasket://callback` an, die API prüft das Access Token für die Ressource `https://bunny-basket.hosting.home.mxgi.io/api`.
 
+## Support Chat
+
+„Schreib uns“ und „Feedback geben“ in den Einstellungen landen in einem selbst betriebenen Chatwoot. Die App spricht nur mit unserer API (`server/src/support.ts`), die API mit Chatwoot. Nötig sind `CHATWOOT_URL`, `CHATWOOT_INBOX_IDENTIFIER` und `CHATWOOT_HMAC_TOKEN` einer API Inbox mit Identitätsprüfung, als Umgebungsvariablen oder in `/config/support.env`. Ohne sie blendet die App den Chat aus.
+
 ## Android APK
 
 Jede Änderung an `app/` oder `shared/` baut eine APK (GitHub Actions, Artefakt „phone-apk“). Ein Tag mit Nummer (`001`, `002`, …) veröffentlicht sie als GitHub Release.

@@ -12,6 +12,7 @@ import { Uniwind } from 'uniwind'
 import { DialogHost } from '@/components/DialogHost'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useReminders } from '@/lib/reminders'
+import { useSupportReplies } from '@/lib/support'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 
@@ -20,11 +21,12 @@ SplashScreen.preventAutoHideAsync().catch(() => undefined)
 const sheet = (detents: number[] = [0.6, 1]) => ({ presentation: 'formSheet' as const, sheetAllowedDetents: detents, sheetGrabberVisible: true, sheetCornerRadius: 28 })
 
 function Navigation() {
-  const { ready, signedIn } = useAuth()
+  const { ready, signedIn, demo } = useAuth()
   const onboarded = useSettings((s) => s.onboarded)
   const appearance = useSettings((s) => s.appearance)
   const colors = useThemeColors()
   useReminders(signedIn && onboarded)
+  useSupportReplies(signedIn && onboarded && !demo)
 
   useEffect(() => {
     Uniwind.setTheme(appearance)
@@ -76,6 +78,8 @@ function Navigation() {
           <Stack.Screen name="settings/health" />
           <Stack.Screen name="settings/store" />
           <Stack.Screen name="settings/api" />
+          <Stack.Screen name="settings/support" />
+          <Stack.Screen name="settings/feedback" options={sheet([0.75, 0.95])} />
           <Stack.Screen name="goal-reached" options={sheet([0.55])} />
         </Stack.Protected>
         {/* Last, so it is never the fallback screen when a guard hides "/" */}

@@ -14,4 +14,5 @@ EXPOSE 8787
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://localhost:8787/api/health || exit 1
 USER node
 # Accounts live in Logto (LOGTO_ENDPOINT, API_RESOURCE), see docker-compose.yml.
-CMD ["node", "src/index.ts"]
+# Optional: the support chat settings (CHATWOOT_*) as a mounted file.
+CMD ["node", "--env-file-if-exists=/config/support.env", "src/index.ts"]

@@ -12,6 +12,7 @@ import { healthName } from '@/lib/health'
 import { syncNow, useSyncStatus } from '@/lib/sync'
 import { useApp, useHousehold, useProfile } from '@/store'
 import { saveAiKey, useSettings, type Appearance, type BunnyMoments } from '@/store/settings'
+import { useSupport, useUnreadReply } from '@/lib/support'
 import { useThemeColors } from '@/theme/colors'
 import { locale, t } from '@/lib/i18n'
 
@@ -25,6 +26,8 @@ export default function Settings() {
   const store = STORES[useHousehold().store as StoreId] ?? STORES.billa
   const settings = useSettings()
   const sync = useSyncStatus((s) => s.status)
+  const support = useSupport((s) => s.available) && !demo
+  const unread = useUnreadReply()
   const lastSynced = useApp((s) => s.sync.lastSyncedAt)
 
   const leave = () =>
@@ -107,6 +110,12 @@ export default function Settings() {
           onPress={() => syncNow()}
         />}
       </Group>
+      {support ? (
+        <Group>
+          <ListRow title={t('Schreib uns')} sub={t('Chat mit dem Bunny Basket Team')} value={unread ? t('Neue Antwort') : undefined} onPress={() => router.push('/settings/support')} />
+          <ListRow title={t('Feedback geben')} sub={t('Idee, Problem oder Lob')} onPress={() => router.push('/settings/feedback')} />
+        </Group>
+      ) : null}
       <Button label={demo ? t('Demo beenden') : t('Abmelden')} variant="soft" onPress={leave} />
       {demo ? null : <Button label={t('Konto löschen')} variant="plain" onPress={deleteAccount} />}
       <Text className="pt-2 text-center text-[13px] text-ink-3">
