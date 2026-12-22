@@ -18,4 +18,3 @@
   Fotos und Sprachaufnahmen (optional, nur flüchtig verarbeitet; App-Funktionen), sonstige Nutzerinhalte (Pflicht; App-Funktionen).
   Ab dem Build mit Support-Chat zusätzlich: „Andere In-App-Nachrichten“ (optional; App-Funktionen, gespeichert, nicht geteilt).
 - Kategorie: Essen & Trinken
-- Offen: Händlerstatus (Trader) nach dem Digital Services Act, das entscheidest du.

@@ -1,8 +1,8 @@
 # Laufweg Vorlagen für österreichische Supermärkte
 
-Stand 18.12.2026. Diese Reihenfolgen sind Startvorlagen für die Sortierung der Einkaufsliste. Sie beschreiben den typischen Aufbau einer Filiale der jeweiligen Kette, vom Eingang bis zur Kassa. Filialen weichen ab, deshalb kann jeder Haushalt die Reihenfolge in der Liste per Ziehen anpassen, und die App merkt sich beim Abhaken die tatsächliche Reihenfolge (Lernen aus dem Einkauf).
+Diese Reihenfolgen sind Startvorlagen für die Sortierung der Einkaufsliste. Sie beschreiben den typischen Aufbau einer Filiale der jeweiligen Kette, vom Eingang bis zur Kassa. Filialen weichen ab, deshalb kann jeder Haushalt die Reihenfolge in der Liste per Ziehen anpassen, und die App merkt sich beim Abhaken die tatsächliche Reihenfolge (Lernen aus dem Einkauf).
 
-Hinweis: Die Reihenfolgen sind aus dem üblichen Filialaufbau abgeleitet und nicht pro Filiale geprüft. Vor dem Start mit ein paar echten Einkäufen in Wien gegenprüfen.
+Hinweis: Die Reihenfolgen sind aus dem üblichen Filialaufbau abgeleitet und nicht pro Filiale geprüft. Verbesserungen sind willkommen, die Daten liegen in `shared/aisles.ts`.
 
 ## Abteilungen (gemeinsamer Katalog)
 
@@ -24,7 +24,7 @@ Obst und Gemüse, Brot und Gebäck, Feinkost (Wurst und Käse Theke), Fleisch un
 
 ## Verhalten in der App
 
-* Onboarding Schritt 6 zeigt diese Ketten, Standard ist der erste gewählte Laden.
-* Mehrere Läden möglich (z. B. Billa Ecke und Hofer am Weg), Wechsel oben in der Liste.
+* Das Onboarding zeigt diese Ketten, Standard ist der erste gewählte Laden.
+* Mehrere Läden möglich, Wechsel oben in der Liste.
 * Tiefkühl steht bei fast allen Ketten am Ende, damit es kalt bleibt.
 * Lernen: Hakt ihr Artikel in einer anderen Reihenfolge ab, schlägt die App nach drei Einkäufen eine angepasste Reihenfolge vor.

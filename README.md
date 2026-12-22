@@ -1,15 +1,44 @@
-# Bunny Basket 🐰🧺
+<div align="center">
+  <img src="site/assets/art/basket.webp" alt="" height="180">
+  <h1>Bunny Basket</h1>
+  <p><b>Vom Rezept bis zur Kassa.</b><br>Rezeptbuch, Wochenplan, Einkaufsliste nach Laufweg und Kalorien Tracker in einer App.</p>
+  <p>
+    <a href="https://maxgierlachowski.github.io/bunny-basket/">Website</a> ·
+    <a href="https://github.com/MaxGierlachowski/bunny-basket/releases/latest">Android APK</a> ·
+    <a href="docs/api.md">API</a>
+  </p>
+</div>
 
-Rezeptbuch, Wochenplan, Einkaufsliste nach Laufweg und Kalorien Tracker in einer App, für einen Haushalt in Österreich. Schwester App von Bunny Sip, gleicher Stack.
+<p align="center">
+  <img src="site/assets/shots/today-de-light.webp" alt="Heute" width="23%">
+  <img src="site/assets/shots/plan-de-light.webp" alt="Wochenplan" width="23%">
+  <img src="site/assets/shots/recipes-de-light.webp" alt="Rezepte" width="23%">
+  <img src="site/assets/shots/list-de-light.webp" alt="Einkaufsliste" width="23%">
+</p>
+
+*Bunny Basket is an open source recipe book, week plan, shopping list and calorie tracker in one app, made for households in Austria. The app speaks German and English. Issues and pull requests in English are welcome.*
+
+## Was es kann
+
+- **Rezepte:** eigene anlegen, per Link übernehmen oder entdecken, mit Kalorien und Makros pro Portion
+- **Wochenplan:** Mahlzeiten einplanen und die Zutaten mit einem Tipp auf die Liste setzen
+- **Einkaufsliste:** sortiert nach dem Laufweg österreichischer Supermärkte, lernt die eigene Filiale beim Abhaken
+- **Kalorien:** Barcode, Rezept oder feste Mahlzeit loggen, auf Wunsch mit Health Connect
+- **Haushalt:** Rezepte, Plan und Liste teilen, Tagebuch und Ziel bleiben privat
+- **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel
+
+Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski/bunny-sip).
+
+## Aufbau
 
 | Ordner | Inhalt |
 | --- | --- |
-| `app/` | Expo App (SDK 58, Expo Router) |
-| `shared/` | Gemeinsame Logik für App und Server (Nährwerte, Laufwege, Einkaufsliste) |
-| `server/` | API (Hono, Node 24, SQLite), Login über Logto, Deployment über Dokploy |
-| `docs/` | Best Practices, UX Konzept, Erweiterung (Buddy, Backend, Health), Laufwege Österreich |
-
-Das Design liegt in Doop (Canvas „Bunny Busket“, Seiten feature/mvp-app und feature/mvp-app · Dunkel).
+| `app/` | Expo App (SDK 59, Expo Router) für Android und iPhone |
+| `shared/` | Gemeinsame Logik: Nährwerte, Laufwege, Einkaufsliste |
+| `server/` | API mit Hono und SQLite auf Node 24 |
+| `site/` | [Website](docs/landing.md) auf GitHub Pages |
+| `store/` | Texte und Grafiken für App Store und Google Play |
+| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), Website |
 
 ## Entwickeln
 
@@ -18,25 +47,62 @@ cd app && npm install && npm start       # App
 cd server && npm install && npm run dev  # API auf :8787
 ```
 
-## Login
+Ohne Konto geht es im Demo Modus: auf dem ersten Bildschirm „Ohne Konto ansehen (Demo)“.
 
-Eigene Logto Instanz in Dokploy (`auth.bunny-basket.hosting.home.mxgi.io`). Die App meldet sich als native App `bunnybasket://callback` an, die API prüft das Access Token für die Ressource `https://bunny-basket.hosting.home.mxgi.io/api`.
+Vor einem Pull Request:
+
+```bash
+cd app && npm run lint && npm run typecheck && npm test
+cd server && npm run typecheck && npm test
+```
+
+## Selbst betreiben
+
+Du brauchst einen Server mit Docker und eine [Logto](https://logto.io) Instanz für die Anmeldung.
+
+1. In Logto eine native App mit der Redirect URI `bunnybasket://callback` und eine API Ressource für deinen Server anlegen, zum Beispiel `https://basket.example.com/api`.
+2. API starten und per Reverse Proxy mit HTTPS auf Port 8787 zeigen lassen:
+
+   ```bash
+   LOGTO_ENDPOINT=https://auth.example.com API_RESOURCE=https://basket.example.com/api docker compose up -d
+   ```
+
+3. App mit deinen Adressen bauen:
+
+   | Variable | Beispiel |
+   | --- | --- |
+   | `EXPO_PUBLIC_API_URL` | `https://basket.example.com` |
+   | `EXPO_PUBLIC_API_RESOURCE` | `https://basket.example.com/api` |
+   | `EXPO_PUBLIC_LOGTO_ENDPOINT` | `https://auth.example.com` |
+   | `EXPO_PUBLIC_LOGTO_APP_ID` | ID der nativen App in Logto |
+
+Die Daten liegen im Volume `/data`.
 
 ## Support Chat
 
-„Schreib uns“ und „Feedback geben“ in den Einstellungen landen in einem selbst betriebenen Chatwoot. Die App spricht nur mit unserer API (`server/src/support.ts`), die API mit Chatwoot. Nötig sind `CHATWOOT_URL`, `CHATWOOT_INBOX_IDENTIFIER` und `CHATWOOT_HMAC_TOKEN` einer API Inbox mit Identitätsprüfung, als Umgebungsvariablen oder in `/config/support.env`. Ohne sie blendet die App den Chat aus.
+„Schreib uns“ und „Feedback geben“ in den Einstellungen landen in einem selbst betriebenen [Chatwoot](https://www.chatwoot.com). Die App spricht nur mit der API (`server/src/support.ts`), die API mit Chatwoot. Nötig sind `CHATWOOT_URL`, `CHATWOOT_INBOX_IDENTIFIER` und `CHATWOOT_HMAC_TOKEN` einer API Inbox mit Identitätsprüfung, als Umgebungsvariablen oder in `/config/support.env`. Ohne sie blendet die App den Chat aus.
 
-## Android APK
-
-Jede Änderung an `app/` oder `shared/` baut eine APK (GitHub Actions, Artefakt „phone-apk“). Ein Tag mit Nummer (`001`, `002`, …) veröffentlicht sie als GitHub Release.
-
-Signiert wird mit dem gemeinsamen Upload Key aller Apps (Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`). Ohne die Secrets nimmt der Workflow den öffentlichen Debug Key, nur zum Testen.
-
-## App Store und Google Play
+## Releases
 
 | Workflow | Start | Ergebnis |
 | --- | --- | --- |
-| `iOS` (`ios.yml`) | Tag mit Nummer oder von Hand | signierter Build in TestFlight |
-| `Google Play` (`play.yml`) | von Hand | AAB im Track `internal` |
+| `Android APK` | Tag mit Nummer (`007`) | APK als GitHub Release |
+| `iOS` | Tag mit Nummer oder von Hand | Build in TestFlight |
+| `Google Play` | von Hand | Bundle im internen Test |
 
-Vor jedem Upload `ios.buildNumber` und `android.versionCode` in `app/app.json` erhöhen. Die Workflows nutzen nur die gemeinsamen Secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`, `IOS_DIST_P12`, `IOS_DIST_PASSWORD`, `PLAY_SERVICE_ACCOUNT_JSON` und die Android-Keystore-Secrets). Apple Health ist auf iOS noch nicht angebunden (Stub in `app/src/lib/health.ios.ts`).
+Vor jedem Upload in die Stores `ios.buildNumber` und `android.versionCode` in `app/app.json` erhöhen. Welche Secrets ein Workflow braucht, steht jeweils am Anfang der Datei. Ohne Secrets, also auch in Forks, entstehen unsignierte oder mit dem Debug Key signierte Testbuilds.
+
+## Daten und Lizenzen
+
+Copyright © 2026 MaxGierlachowski. Der Code steht unter der [GNU AGPL 3.0](LICENSE): Du darfst ihn nutzen, ändern und weitergeben. Wer eine geänderte Version verbreitet oder als Dienst anbietet, muss deren Code ebenfalls unter der AGPL offenlegen. Name, Logo und Hasen Grafiken (`app/assets`, `site/assets/art`, `store/graphics`) sind davon ausgenommen.
+
+Für Beiträge gelten die Regeln in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+| Quelle | Lizenz |
+| --- | --- |
+| [Bundeslebensmittelschlüssel 4.0](https://blsdb.de), Max Rubner-Institut (`shared/bls-data.ts`, gekürzt auf Kalorien und Makros) | CC BY 4.0 |
+| [Open Food Facts](https://world.openfoodfacts.org), live abgefragt | ODbL |
+| [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), Microsoft | MIT |
+| [Nunito](https://github.com/googlefonts/nunito) | OFL 1.1 |
+
+Rezepte von Chefkoch lädt der Server erst auf Anfrage, im Repo liegen keine. Bunny Basket ist ein unabhängiges Projekt und mit Chefkoch und den genannten Supermärkten nicht verbunden.

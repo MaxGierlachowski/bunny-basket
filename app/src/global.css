@@ -30,8 +30,8 @@
       --color-fat: #7fa68a;
       --color-success: #34a853;
       --color-danger: #d93b30;
-      --color-person-max: #3e7cb1;
-      --color-person-diana: #c2588f;
+      --color-person-blue: #3e7cb1;
+      --color-person-pink: #c2588f;
       --color-wheat-soft: #f6eed8;
     }
 
@@ -56,8 +56,8 @@
       --color-fat: #9cc4a7;
       --color-success: #5dd07a;
       --color-danger: #ff6b60;
-      --color-person-max: #7fb2e0;
-      --color-person-diana: #e68bb9;
+      --color-person-blue: #7fb2e0;
+      --color-person-pink: #e68bb9;
       --color-wheat-soft: #332b1a;
     }
   }

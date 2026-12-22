@@ -70,7 +70,7 @@ export default function Today() {
       subtitle={longDate(day)}
       title={t('Heute')}
       trailing={
-        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={unread ? t('Einstellungen, neue Antwort vom Team') : t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personMax }}>
+        <Pressable onPress={() => router.push('/settings')} accessibilityLabel={unread ? t('Einstellungen, neue Antwort vom Team') : t('Einstellungen')} className="size-10 items-center justify-center rounded-full" style={{ backgroundColor: c.personBlue }}>
           <Text className="text-[17px] font-bold text-white">{(name || '?').slice(0, 1).toUpperCase()}</Text>
           {unread ? <View className="absolute -right-0.5 -top-0.5 size-3.5 rounded-full border-2 border-ground bg-accent" /> : null}
         </Pressable>
