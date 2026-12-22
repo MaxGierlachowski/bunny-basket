@@ -63,8 +63,11 @@ jobs:
       - name: Build and probe the image
         run: |
           docker build -t bunny-basket-api .
-          docker run -d --name api -p 8787:8787 bunny-basket-api
-          for _ in $(seq 30); do curl -sf http://127.0.0.1:8787/api/health && break; sleep 1; done
-          curl -sf http://127.0.0.1:8787/api/health || { docker logs api; exit 1; }
+          # Own container and free port per run: the self-hosted Mac keeps leftovers of cancelled runs.
+          api=$(docker run -d -p 127.0.0.1::8787 bunny-basket-api)
+          trap 'docker rm -f "$api" > /dev/null' EXIT
+          url=http://$(docker port "$api" 8787)
+          for _ in $(seq 30); do curl -sf "$url/api/health" && break; sleep 1; done
+          curl -sf "$url/api/health" || { docker logs "$api"; exit 1; }
           # Without a Logto token the API refuses.
-          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8787/api/me)" = 401 || { docker logs api; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/me")" = 401 || { docker logs "$api"; exit 1; }
