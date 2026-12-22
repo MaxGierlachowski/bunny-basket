@@ -5,7 +5,7 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "bunnybasket",
+    "scheme": ["bunny-basket", "bunnybasket"],
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "io.mxgi.bunnybasket",

@@ -9,8 +9,8 @@ import type { Db } from './db.ts'
 import { ensureUser } from './households.ts'
 
 /**
- * Support chat through a self-hosted Chatwoot (API inbox with identity validation), as in Bunny Sip. The app never talks
- * to Chatwoot: this server proxies its client API and signs the contact identifier (the user id) with the inbox HMAC token.
+ * Support chat through a self-hosted Chatwoot (API inbox with identity validation), shared with our other apps.
+ * The app never talks to Chatwoot: this server proxies its client API and signs the contact identifier (the user id) with the inbox HMAC token.
  */
 export type SupportConfig = { url: string; inbox: string; hmacToken: string; fetch?: typeof fetch }
 

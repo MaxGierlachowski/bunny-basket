@@ -60,7 +60,7 @@ cd server && npm run typecheck && npm test
 
 Du brauchst einen Server mit Docker und eine [Logto](https://logto.io) Instanz für die Anmeldung.
 
-1. In Logto eine native App mit der Redirect URI `bunnybasket://callback` und eine API Ressource für deinen Server anlegen, zum Beispiel `https://basket.example.com/api`.
+1. In Logto eine native App „Bunny Basket“ mit der Redirect URI `bunnybasket://callback` und eine API Ressource für deinen Server anlegen, zum Beispiel `https://basket.example.com/api`.
 2. API starten und per Reverse Proxy mit HTTPS auf Port 8787 zeigen lassen:
 
    ```bash
@@ -81,6 +81,21 @@ Die Daten liegen im Volume `/data`.
 ## Support Chat
 
 „Schreib uns“ und „Feedback geben“ in den Einstellungen landen in einem selbst betriebenen [Chatwoot](https://www.chatwoot.com). Die App spricht nur mit der API (`server/src/support.ts`), die API mit Chatwoot. Nötig sind `CHATWOOT_URL`, `CHATWOOT_INBOX_IDENTIFIER` und `CHATWOOT_HMAC_TOKEN` einer API Inbox mit Identitätsprüfung, als Umgebungsvariablen oder in `/config/support.env`. Ohne sie blendet die App den Chat aus.
+
+Der offizielle Server nutzt das gemeinsame Chatwoot aller Apps unter `https://support.hosting.home.mxgi.io`.
+
+## Namen und Dienste
+
+Kennungen stehen in kebab-case (`bunny-basket`), angezeigte Namen mit Leerzeichen („Bunny Basket“). Das gilt für Code, Doku, Logto und beide Stores. Ausnahmen:
+
+| Name | Grund |
+| --- | --- |
+| `io.mxgi.bunnybasket` | Bundle ID und Paketname, in den Stores fest |
+| `bunnybasket://callback` | Redirect URI, so in Logto eingetragen. Alle anderen Links nutzen `bunny-basket://` |
+| `BunnyBasket` in `app/ios` | Projektname, den `expo prebuild` aus dem App Namen ableitet |
+| Gespeicherte Schlüssel auf Geräten | Nie umbenennen, sonst gehen Daten verloren |
+
+Analytics ist nicht eingebaut. Falls es dazukommt, ist das gemeinsame OpenPanel unter `https://analytics.hosting.home.mxgi.io/api` vorgesehen, Projekt „Bunny Basket“. Vorher Datenschutzerklärung und Store Angaben anpassen, dort steht „keine Analyse“.
 
 ## Releases
 

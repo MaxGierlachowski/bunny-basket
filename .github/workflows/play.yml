@@ -95,12 +95,12 @@ jobs:
           fi
           code=$(node -p "require('./app.json').expo.android.versionCode")
           echo "VERSION_CODE=$code" >> "$GITHUB_ENV"
-          mv "$aab" "android/BunnyBasket-$code.aab"
+          mv "$aab" "android/bunny-basket-$code.aab"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: BunnyBasket-${{ env.VERSION_CODE }}-play
-          path: app/android/BunnyBasket-${{ env.VERSION_CODE }}.aab
+          name: bunny-basket-${{ env.VERSION_CODE }}-play
+          path: app/android/bunny-basket-${{ env.VERSION_CODE }}.aab
           retention-days: 30
 
       - name: Upload to the internal test
@@ -108,7 +108,7 @@ jobs:
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: io.mxgi.bunnybasket
-          releaseFiles: app/android/BunnyBasket-${{ env.VERSION_CODE }}.aab
+          releaseFiles: app/android/bunny-basket-${{ env.VERSION_CODE }}.aab
           releaseName: ${{ env.VERSION_CODE }}
           track: internal
           status: ${{ inputs.status }}

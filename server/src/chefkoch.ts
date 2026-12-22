@@ -6,7 +6,7 @@ import type { ImportItem, ImportedRecipe, RecipePreview } from '../../shared/ing
  * BLS keys for most ingredients and nutrients per portion.
  */
 const API = 'https://api.chefkoch.de/v2/recipes'
-const HEADERS = { 'User-Agent': 'BunnyBasket/1.0', Accept: 'application/json' }
+const HEADERS = { 'User-Agent': 'bunny-basket/1.0', Accept: 'application/json' }
 
 async function getJson(url: string) {
   const res = await fetch(url, { headers: HEADERS, signal: AbortSignal.timeout(10_000) })
