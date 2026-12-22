@@ -9,7 +9,9 @@ import { applyChanges, ensureUser } from './households.ts'
 
 const PREFIX = 'bb_'
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
-const now = () => new Date().toISOString()
+// Strictly increasing, so two API writes in the same millisecond still win over each other (sync keeps the newer updatedAt).
+let last = 0
+const now = () => new Date((last = Math.max(Date.now(), last + 1))).toISOString()
 
 export const isApiToken = (token: string) => token.startsWith(PREFIX)
 
