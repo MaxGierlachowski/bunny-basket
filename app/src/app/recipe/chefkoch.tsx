@@ -25,7 +25,7 @@ export default function ChefkochRecipe() {
     api<ImportedRecipe>(`/api/recipes/chefkoch/${id}`).then(setRecipe, (e) => setError(errorText(e)))
   }, [id])
 
-  const keep = () => saved?.id ?? saveImported(recipe!, foods)
+  const keep = () => saved?.id ?? saveImported(recipe!, foods, 'chefkoch')
 
   return (
     <View className="flex-1 bg-ground">

@@ -6,6 +6,7 @@ import { itemFromLine, matchFood } from '@shared/ingredients.ts'
 import { DishTile } from './Dish'
 import { Button, Card } from './ui'
 import { addToList, ingredientsFromItems, logEstimate, planRecipe, planToList, saveRecipe } from '@/lib/actions'
+import { track } from '@/lib/analytics'
 import { relativeDay, slotNames } from '@/lib/days'
 import { number } from '@/lib/format'
 import { newId, useFoods, useRecipes } from '@/store'
@@ -109,6 +110,7 @@ export function BuddyWidgetCard({ widget }: { widget: BuddyWidget }) {
       {action(t('Als Rezept speichern'), t('Gespeichert'), () => {
         const id = newId()
         saveRecipe({ id, name: recipe.name, servings: recipe.servings, category: recipe.category, steps: recipe.steps, ingredients: ingredientsFromItems(recipe.ingredients.map(itemFromLine), foods) })
+        track('recipe_added', { source: 'buddy' })
         router.push({ pathname: '/recipe/[id]', params: { id } })
       })}
     </Card>

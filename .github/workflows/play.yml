@@ -34,6 +34,8 @@ jobs:
         working-directory: app
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+      EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+      EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
       UPLOAD_SHA256: 'B1:89:55:61:EE:04:8A:97:46:43:99:C8:E5:62:08:DE:4B:1A:B0:1F:50:EF:C3:C9:E1:92:57:F8:66:C7:B9:15'
     steps:
       # The release bundle for all ABIs fills the default runner disk ("No space left on device").

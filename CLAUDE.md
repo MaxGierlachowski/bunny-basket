@@ -9,14 +9,14 @@ Nutrition app: recipes, week plan, shopping list sorted by Austrian supermarket 
 - `server/` Hono API on Node 24 (native TypeScript, `node:sqlite`). Run with `node src/index.ts`, test with `npm test` (node:test).
 - `site/` Landing page, privacy policy and account deletion on GitHub Pages, plain HTML (`docs/landing.md`).
 - `store/` Store listings, uploaded by `tools/store-upload.mjs`.
-- `docs/` Public docs only (API, aisle orders, landing page). The Doop canvas is the source of truth for the UI (every screen in light and dark).
+- `docs/` Public docs only (API, aisle orders, landing page, analytics). The Doop canvas is the source of truth for the UI (every screen in light and dark).
 
 ## Rules
 
 - The repo is public: no secrets, private data, server internals or planning notes in code, commits, pull requests or CI logs. No self-hosted runners.
 - Licence is AGPL 3.0. Only add dependencies and data that are compatible with it and list data sources in the README.
 - Identifiers are kebab-case (`bunny-basket`), displayed names have spaces ("Bunny Basket"). Exceptions: README, "Namen und Dienste". Never rename the bundle ID or keys stored on devices.
-- No analytics is built in. If it ever is, use the shared OpenPanel (README, "Namen und Dienste").
+- Analytics is opt-in through the shared OpenPanel (`docs/analytics.md` lists every event). Never send user content (recipes, list items, food, amounts, names, free text). New kinds of data need `site/privacy.html` and the store privacy answers updated first.
 - No water or drink tracking anywhere. Bunny Sip does that.
 - Store presets are Austrian chains (`shared/aisles.ts`).
 - Colour tokens in `app/src/global.css` and `app/src/theme/colors.ts` mirror the Doop tokens; change all three together. Only the two person colours have other names there.

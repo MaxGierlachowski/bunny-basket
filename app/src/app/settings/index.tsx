@@ -3,6 +3,7 @@ import { router } from 'expo-router'
 import { Switch, Text, View } from 'react-native'
 import { STORES, type StoreId } from '@shared/aisles.ts'
 import { Button, Group, ListRow, Page, Segmented } from '@/components/ui'
+import { analyticsAvailable, useAnalytics } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { dialog } from '@/lib/dialog'
 import { enableReminders } from '@/lib/reminders'
@@ -29,6 +30,8 @@ export default function Settings() {
   const support = useSupport((s) => s.available) && !demo
   const unread = useUnreadReply()
   const lastSynced = useApp((s) => s.sync.lastSyncedAt)
+  const consent = useAnalytics((s) => s.consent)
+  const setConsent = useAnalytics((s) => s.setConsent)
 
   const leave = () =>
     demo ? signOut() : dialog(t('Abmelden?'), t('Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.'), [
@@ -103,6 +106,13 @@ export default function Settings() {
           sub={t('Heute kochen oder preppen, einkaufen, Sonntag der Wochenplan')}
           right={<Switch value={settings.reminders} onValueChange={(on) => (on ? enableReminders() : settings.set({ reminders: false }))} trackColor={{ true: c.primary }} />}
         />
+        {analyticsAvailable ? (
+          <ListRow
+            title={t('Nutzungsdaten teilen')}
+            sub={t('Hilft uns, Bunny Basket besser zu machen')}
+            right={<Switch value={consent === true} onValueChange={setConsent} trackColor={{ true: c.primary }} />}
+          />
+        ) : null}
         {demo ? null : <ListRow
           title={t('Synchronisieren')}
           sub={lastSynced ? `${SYNC_TEXT[sync]} · ${new Date(lastSynced).toLocaleString(locale, { dateStyle: 'short', timeStyle: 'short' })}` : SYNC_TEXT[sync]}

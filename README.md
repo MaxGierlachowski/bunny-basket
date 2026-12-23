@@ -38,7 +38,7 @@ Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski
 | `server/` | API mit Hono und SQLite auf Node 24 |
 | `site/` | [Website](docs/landing.md) auf GitHub Pages |
 | `store/` | Texte und Grafiken für App Store und Google Play |
-| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), Website |
+| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), [Nutzungsdaten](docs/analytics.md), Website |
 
 ## Entwickeln
 
@@ -95,7 +95,7 @@ Kennungen stehen in kebab-case (`bunny-basket`), angezeigte Namen mit Leerzeiche
 | `BunnyBasket` in `app/ios` | Projektname, den `expo prebuild` aus dem App Namen ableitet |
 | Gespeicherte Schlüssel auf Geräten | Nie umbenennen, sonst gehen Daten verloren |
 
-Analytics ist nicht eingebaut. Falls es dazukommt, ist das gemeinsame OpenPanel unter `https://analytics.hosting.home.mxgi.io/api` vorgesehen, Projekt „Bunny Basket“. Vorher Datenschutzerklärung und Store Angaben anpassen, dort steht „keine Analyse“.
+Nutzungsdaten gehen nur nach Zustimmung an das gemeinsame OpenPanel unter `https://analytics.hosting.home.mxgi.io/api`, Projekt „Bunny Basket“ ([Nutzungsdaten](docs/analytics.md)). Neue Arten von Daten vorher in Datenschutzerklärung und Store Angaben eintragen.
 
 ## Releases
 

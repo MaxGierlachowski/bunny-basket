@@ -9,10 +9,12 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Uniwind } from 'uniwind'
+import { ConsentSheet } from '@/components/ConsentSheet'
 import { DialogHost } from '@/components/DialogHost'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useReminders } from '@/lib/reminders'
 import { useSupportReplies } from '@/lib/support'
+import { useTracking } from '@/lib/tracking'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 
@@ -27,6 +29,7 @@ function Navigation() {
   const colors = useThemeColors()
   useReminders(signedIn && onboarded)
   useSupportReplies(signedIn && onboarded && !demo)
+  useTracking()
 
   useEffect(() => {
     Uniwind.setTheme(appearance)
@@ -89,6 +92,7 @@ function Navigation() {
         <Stack.Screen name="demo" options={{ animation: 'none' }} />
       </Stack>
       <DialogHost />
+      <ConsentSheet />
     </>
   )
 }

@@ -36,6 +36,6 @@ LANGUAGE
 • English and German, following your phone's language. The food database and Chefkoch recipes are in German.
 
 YOUR DATA
-• No ads, no analytics, no tracking
+• No ads, no tracking, usage data only if you agree
 • Try it without an account: the demo mode shows everything with sample data
 • Delete your account any time in the settings

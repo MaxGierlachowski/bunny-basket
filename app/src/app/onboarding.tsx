@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { ChevronLeft } from 'lucide-react-native'
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { Pressable, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { STORES, type StoreId } from '@shared/aisles.ts'
@@ -10,6 +10,7 @@ import { GoalEditor } from '@/components/GoalEditor'
 import { ProviderPicker } from '@/components/ProviderPicker'
 import { Bunny, type BunnyPose } from '@/components/Bunny'
 import { Button, Card, Chip, KeyboardSafe, TextField } from '@/components/ui'
+import { track } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
 import { number } from '@/lib/format'
@@ -22,6 +23,8 @@ import { t } from '@/lib/i18n'
 
 const STEPS = ['willkommen', 'name', 'haushalt', 'ziel', 'supermarkt', 'ki', 'gesundheit', 'fertig'] as const
 type Step = (typeof STEPS)[number]
+/** Step names in the analytics funnel (docs/analytics.md). */
+const FUNNEL: Record<Step, string> = { willkommen: 'welcome', name: 'name', haushalt: 'household', ziel: 'goal', supermarkt: 'store', ki: 'ai', gesundheit: 'health', fertig: 'done' }
 
 function Frame({ step, title, text, pose, children, next, nextLabel = t('Weiter'), canSkip }: { step: Step; title: string; text?: string; pose?: BunnyPose; children?: ReactNode; next: () => void; nextLabel?: string; canSkip?: boolean }) {
   const insets = useSafeAreaInsets()
@@ -78,12 +81,15 @@ export default function Onboarding() {
   const put = useApp((s) => s.put)
   const existing = useApp((s) => s.profile.me)
   const [draft, setProfile] = useState<Profile | null>(null)
+  useEffect(() => track('onboarding_step', { step: FUNNEL[step] }), [step])
   // An existing account (second phone, reinstall) brings its profile along with the first sync.
   const profile = draft ?? (existing && !existing.deleted ? existing : { ...DEFAULT_PROFILE, name: claims?.name ?? '' })
 
   const finish = () => {
     put('profile', profile)
     if (profile.name) api('/api/me', { method: 'POST', body: { name: profile.name } }).catch(() => undefined)
+    const { ai, health } = useSettings.getState()
+    track('onboarding_completed', { ai: ai.connected, health })
     useSettings.getState().set({ onboarded: true })
     router.replace('/')
   }
@@ -138,6 +144,7 @@ function HouseholdStep({ next }: { next: () => void }) {
     setMessage('')
     try {
       await api('/api/household/join', { method: 'POST', body: { code } })
+      track('household_joined', { source: 'onboarding' })
       await syncNow()
       next()
     } catch (e) {

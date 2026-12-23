@@ -41,7 +41,7 @@ export default function ImportRecipe() {
 
   const save = () => {
     if (!draft) return
-    const id = saveImported(draft, foods)
+    const id = saveImported(draft, foods, 'link')
     router.replace({ pathname: '/recipe/edit', params: { id } })
   }
 

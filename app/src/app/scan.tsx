@@ -8,6 +8,7 @@ import type { Food, MealSlot } from '@shared/types.ts'
 import { Button, IconButton } from '@/components/ui'
 import { ApiError, api, errorText } from '@/lib/api'
 import { addToList, rememberFood } from '@/lib/actions'
+import { track } from '@/lib/analytics'
 import { deliverFood } from '@/lib/pick'
 import { alive, useApp } from '@/store'
 import { t } from '@/lib/i18n'
@@ -38,6 +39,7 @@ export default function Scan() {
         return router.back()
       }
       addToList([{ foodId: food.id, name: food.name, department: food.department }])
+      track('list_item_added', { source: 'scan' })
       setStatus(`${food.name} ist auf der Liste`)
     } catch (error) {
       const notFound = error instanceof ApiError && error.status === 404

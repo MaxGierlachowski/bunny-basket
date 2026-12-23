@@ -37,6 +37,6 @@ APP-SPRACHE
 • Deutsch und Englisch, nach der Sprache deines Handys
 
 DEINE DATEN
-• Keine Werbung, keine Analyse, kein Tracking
+• Keine Werbung, kein Tracking, Nutzungsdaten nur mit deiner Zustimmung
 • Ohne Konto ausprobieren: der Demo-Modus zeigt alles mit Beispieldaten
 • Konto löschen jederzeit in den Einstellungen
