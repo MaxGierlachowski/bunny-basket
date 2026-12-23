@@ -7,6 +7,7 @@ import { EmojiPicker } from '@/components/EmojiPicker'
 import { IngredientEditor } from '@/components/IngredientEditor'
 import { KeyboardSafe, Segmented, SheetHeader, Stepper, TextField } from '@/components/ui'
 import { saveRecipe } from '@/lib/actions'
+import { track } from '@/lib/analytics'
 import { newId, useApp } from '@/store'
 import { useThemeColors } from '@/theme/colors'
 import { t } from '@/lib/i18n'
@@ -25,6 +26,7 @@ export default function EditRecipe() {
 
   const save = () => {
     saveRecipe({ ...recipe, name: recipe.name.trim(), steps: steps.split('\n').map((s) => s.trim()).filter(Boolean) })
+    if (!existing) track('recipe_added', { source: 'manual' })
     router.back()
   }
 

@@ -7,6 +7,7 @@ import { planToList as sharedPlanToList } from '@shared/shopping.ts'
 import type { Department, Food, ListItem, LogEntry, Meal, MealSlot, Nutrients, PlanEntry, Recipe } from '@shared/types.ts'
 import { alive, newId, useApp } from '@/store'
 import { useSettings } from '@/store/settings'
+import { track } from './analytics'
 import { today } from './days'
 import { deleteMeal, writeMeal } from './health'
 
@@ -51,6 +52,7 @@ export function finishShopping() {
     s.put('household', { id: 'settings', store: household?.store ?? 'billa', route: routeFromTrip(ticked) })
   }
   for (const item of done) s.remove('list', item.id)
+  track('shopping_finished', { items: done.length })
   return done.length
 }
 
@@ -58,6 +60,7 @@ export function finishShopping() {
 export function planToList(entries: PlanEntry[], recipes: Map<string, Recipe>, foods: Map<string, Food>) {
   const items = sharedPlanToList(entries, recipes, foods)
   addToList(items.map(({ id, name, department, grams }) => ({ foodId: id, name, department, grams, recipe: true })))
+  track('plan_to_list', { items: items.length })
   return items.length
 }
 
@@ -66,6 +69,7 @@ export function planToList(entries: PlanEntry[], recipes: Map<string, Recipe>, f
 export function planRecipe(recipeId: string, day: string, slot: MealSlot, portions: number) {
   const existing = alive(state().plan).find((p) => p.day === day && p.slot === slot)
   state().put('plan', { id: existing?.id ?? newId(), day, slot, recipeId, portions })
+  track('meal_planned', { slot })
 }
 
 // Food diary
@@ -74,6 +78,7 @@ function log(entry: Omit<LogEntry, 'id' | 'personId'>) {
   const row: LogEntry = { ...entry, ...round(entry), id: newId(), personId: me() }
   state().put('log', row)
   if (useSettings.getState().health) writeMeal(row).catch(() => undefined)
+  track('food_logged', { source: row.source, slot: row.slot })
   return row
 }
 
@@ -117,8 +122,9 @@ export function ingredientsFromItems(items: ImportItem[], foods: Map<string, Foo
 }
 
 /** Saves an imported recipe (link or Chefkoch) into the book. Returns its id. */
-export function saveImported(draft: ImportedRecipe, foods: Map<string, Food>) {
+export function saveImported(draft: ImportedRecipe, foods: Map<string, Food>, from: 'link' | 'chefkoch') {
   const id = newId()
+  track('recipe_added', { source: from })
   saveRecipe({
     id,
     name: draft.name,
@@ -141,6 +147,7 @@ export function saveRecipe(recipe: Recipe) {
 
 export function markCooked(recipe: Recipe) {
   state().put('recipe', { ...recipe, cookedAt: new Date().toISOString() })
+  track('recipe_cooked')
 }
 
 /** Keeps a scanned or searched product so recipes, Mahlzeiten and the diary can use it. */

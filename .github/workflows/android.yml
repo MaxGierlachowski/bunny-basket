@@ -6,6 +6,7 @@ name: Android APK
 # The shared upload key (secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS,
 # ANDROID_KEY_PASSWORD) signs it,
 # the variable API_URL (default: the official server on Dokploy) is baked in as the server.
+# The secret ANALYTICS_CLIENT_SECRET (and the variable ANALYTICS_URL) turn on the opt-in analytics (docs/analytics.md).
 
 on:
   push:
@@ -83,6 +84,8 @@ jobs:
         env:
           EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
           EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+          EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+          EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
         run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
 
       - name: Name the APK

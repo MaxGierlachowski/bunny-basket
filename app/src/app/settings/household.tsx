@@ -2,6 +2,7 @@ import { useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
 import { Share, Text, View } from 'react-native'
 import { Button, Card, Group, ListRow, Page, TextField } from '@/components/ui'
+import { track } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { syncNow } from '@/lib/sync'
 import { useApp } from '@/store'
@@ -29,6 +30,7 @@ export default function HouseholdSettings() {
     try {
       const { code } = await api<{ code: string }>('/api/household/invite', { method: 'POST' })
       setInvite(code)
+      track('household_invite_created')
       Share.share({ message: t('Komm in unseren Bunny Basket Haushalt! Code: {code}', { code }) })
     } catch (e) {
       setMessage(errorText(e))
@@ -40,6 +42,7 @@ export default function HouseholdSettings() {
     setMessage('')
     try {
       await api('/api/household/join', { method: 'POST', body: { code: code.trim().toUpperCase() } })
+      track('household_joined', { source: 'settings' })
       await syncNow()
       setCode('')
       load()

@@ -11,6 +11,7 @@ import { Markdown } from '@/components/Markdown'
 import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
 import { NoKey } from '@/components/NoKey'
 import { Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
+import { track } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { today } from '@/lib/days'
 import { fileBase64 } from '@/lib/media'
@@ -47,6 +48,7 @@ export default function Buddy() {
     const history: Turn[] = [...useChat.getState().turns, { role: 'user', content }]
     useChat.setState({ turns: history })
     setBusy('denkt')
+    track('buddy_message_sent')
     try {
       await syncNow() // Buddy reads recipes, plan and list on the server.
       const messages = history.slice(-20).map(({ role, content }) => ({ role, content }))

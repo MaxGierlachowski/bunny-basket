@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Bunny } from '@/components/Bunny'
 import { Button } from '@/components/ui'
+import { track } from '@/lib/analytics'
 import { useAuth } from '@/lib/auth'
 import { startDemo } from '@/lib/demo'
 import { t } from '@/lib/i18n'
@@ -16,7 +17,11 @@ export default function Welcome() {
 
   const open = (screen: 'register' | 'signIn') => {
     setError('')
-    signIn(screen).catch(() => setError(t('Die Anmeldung wurde abgebrochen. Versuch es nochmal.')))
+    track('sign_in_started', { screen: screen === 'register' ? 'register' : 'sign_in' })
+    signIn(screen).then(
+      () => track(screen === 'register' ? 'signed_up' : 'signed_in'),
+      () => setError(t('Die Anmeldung wurde abgebrochen. Versuch es nochmal.')),
+    )
   }
 
   return (
@@ -33,7 +38,14 @@ export default function Welcome() {
             {t('Schon ein Konto?')} <Text className="font-bold text-primary">{t('Anmelden')}</Text>
           </Text>
         </Pressable>
-        <Pressable onPress={startDemo} accessibilityRole="button" className="h-11 items-center justify-center">
+        <Pressable
+          onPress={() => {
+            track('demo_started')
+            startDemo()
+          }}
+          accessibilityRole="button"
+          className="h-11 items-center justify-center"
+        >
           <Text className="text-[15px] font-bold text-primary">{t('Ohne Konto ansehen (Demo)')}</Text>
         </Pressable>
         {error ? <Text className="text-center text-[15px] text-danger">{error}</Text> : null}

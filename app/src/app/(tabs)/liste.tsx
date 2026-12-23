@@ -11,6 +11,7 @@ import { QuickBar } from '@/components/QuickBar'
 import { Button, EmptyState, IconButton, Screen, SearchField, SectionHeader } from '@/components/ui'
 import { departmentEmoji } from '@/data/art'
 import { addToList, rememberFood, toggleItem } from '@/lib/actions'
+import { track } from '@/lib/analytics'
 import { dialog } from '@/lib/dialog'
 import { useFoodSearch } from '@/lib/foodSearch'
 import { departmentNames, grams } from '@/lib/format'
@@ -51,6 +52,7 @@ export default function List() {
   const add = (food: { id?: string; name: string; department: Department; source?: Food['source'] }) => {
     if (food.id) rememberFood(food as Food)
     addToList([{ foodId: food.id, name: food.id ? shortName(food) : food.name, department: food.department }])
+    track('list_item_added', { source: 'list' })
     setQuery('')
   }
 

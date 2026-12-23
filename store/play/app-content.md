@@ -17,4 +17,7 @@
   Erfasst: Name, E-Mail, Nutzer-ID (Pflicht; App-Funktionen, Kontoverwaltung), Gesundheitsinfos (Pflicht; App-Funktionen),
   Fotos und Sprachaufnahmen (optional, nur flüchtig verarbeitet; App-Funktionen), sonstige Nutzerinhalte (Pflicht; App-Funktionen).
   Ab dem Build mit Support-Chat zusätzlich: „Andere In-App-Nachrichten“ (optional; App-Funktionen, gespeichert, nicht geteilt).
+  Ab dem Build mit Nutzungsdaten zusätzlich (nur nach Zustimmung in der App, eigenes OpenPanel, `docs/analytics.md`):
+  „App-Aktivität → App-Interaktionen“ und „Geräte- oder andere IDs“ (zufällige Analyse-Kennung), beide optional,
+  nicht geteilt, Zweck Analysen.
 - Kategorie: Essen & Trinken
