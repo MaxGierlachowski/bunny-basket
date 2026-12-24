@@ -38,7 +38,7 @@ Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski
 | `server/` | API mit Hono und SQLite auf Node 24 |
 | `site/` | [Website](docs/landing.md) auf GitHub Pages |
 | `store/` | Texte und Grafiken für App Store und Google Play |
-| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), [Nutzungsdaten](docs/analytics.md), Website |
+| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), [Nutzungsdaten](docs/analytics.md), [Updates](docs/updates.md), Website |
 
 ## Entwickeln
 
@@ -104,6 +104,8 @@ Nutzungsdaten gehen nur nach Zustimmung an das gemeinsame OpenPanel unter `https
 | `Android APK` | Tag mit Nummer (`007`) | APK als GitHub Release |
 | `iOS` | Tag mit Nummer oder von Hand | Build in TestFlight |
 | `Google Play` | von Hand | Bundle im internen Test |
+
+Nach einem Upload in TestFlight veröffentlicht `Website` die neue Build Nummer für den Hinweis in der App ([Updates](docs/updates.md)).
 
 Vor jedem Upload in die Stores `ios.buildNumber` und `android.versionCode` in `app/app.json` erhöhen. Welche Secrets ein Workflow braucht, steht jeweils am Anfang der Datei. Ohne Secrets, also auch in Forks, entstehen unsignierte oder mit dem Debug Key signierte Testbuilds.
 

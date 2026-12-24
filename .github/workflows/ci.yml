@@ -47,6 +47,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+      - run: node --test ../tools/*.test.mjs
 
   docker:
     runs-on: ubuntu-latest

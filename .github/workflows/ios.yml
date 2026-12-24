@@ -7,6 +7,8 @@ name: iOS
 #   secret/variable APPLE_TEAM_ID   Team ID
 #   secret ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8   App Store Connect team key with the Admin role
 #   secret IOS_DIST_P12 (base64), IOS_DIST_PASSWORD   the shared Apple Distribution certificate
+# After an upload the job "testflight" waits for Apple and has the Website workflow publish the new build number,
+# so the app can point testers to it (docs/updates.md). That starts no other app build.
 # The build number is ios.buildNumber in app/app.json and has to grow with every upload.
 
 on:
@@ -29,6 +31,8 @@ jobs:
   ios:
     runs-on: xcode-27
     timeout-minutes: 90
+    outputs:
+      uploaded: ${{ env.UPLOAD }}
     defaults:
       run:
         working-directory: app
@@ -67,3 +71,28 @@ jobs:
           IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
           IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
         run: ../.github/scripts/ios-build.sh upload
+
+  testflight:
+    needs: ios
+    if: needs.ios.outputs.uploaded == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    permissions:
+      contents: read
+      actions: write # starts pages.yml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Wait until testers can install the build
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: node tools/testflight.mjs wait "$(node -p "require('./app/app.json').expo.ios.buildNumber")"
+      - name: Publish the build number
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+        run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
