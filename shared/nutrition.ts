@@ -27,12 +27,18 @@ export function perPortion(ingredients: Ingredient[], servings: number, foods: M
   return scale(nutrientsOf(ingredients, foods), 1 / Math.max(servings, 1))
 }
 
+/** An ingredient the kcal cannot count: no nutrients known, or the amount is still open. A pinch (up to 5 g) does not matter. */
+export function isUncounted({ grams }: Ingredient, food?: Food) {
+  const hasValues = (food?.per100.kcal ?? 0) > 0
+  return grams ? !hasValues && grams > 5 : hasValues || food?.source !== 'bls'
+}
+
 /**
  * One portion of a recipe. Uses the ingredients when every one of them is known with values,
  * otherwise what the recipe source says (Chefkoch), otherwise the sum of what is known.
  */
 export function recipePortion(recipe: Pick<Recipe, 'ingredients' | 'servings' | 'nutrition'>, foods: Map<string, Food>): Nutrients {
-  const complete = recipe.ingredients.length > 0 && recipe.ingredients.every((i) => (foods.get(i.foodId)?.per100.kcal ?? 0) > 0 || i.grams <= 5)
+  const complete = recipe.ingredients.length > 0 && !recipe.ingredients.some((i) => isUncounted(i, foods.get(i.foodId)))
   if (!complete && recipe.nutrition) return recipe.nutrition
   return perPortion(recipe.ingredients, recipe.servings, foods)
 }

@@ -154,7 +154,9 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
 export function bestFood(name: string, own: Iterable<Food> = []) {
   // "Salz und Pfeffer" is the salt: the first of two things is the one that weighs
   const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ').split(/\s+(?:und|oder)\s+/)[0]
-  return searchFoods(cleaned, own, 1)[0] ?? searchFoods(cleaned.split(/[,/]/)[0], own, 1)[0]
+  const first = cleaned.split(/[,/]/)[0]
+  // The "1" of "1/2 ..." is no name, it would match any food with a 1 in it
+  return searchFoods(cleaned, own, 1)[0] ?? (/\p{L}/u.test(first) ? searchFoods(first, own, 1)[0] : undefined)
 }
 
 /** Typical weight of one piece, for recipes that say "2 Zwiebeln". */
@@ -171,10 +173,24 @@ const UNITS: Record<string, number> = {
   msp: 0.5, messerspitze: 0.5, prise: 0.5, prisen: 0.5, schuss: 10, spritzer: 2, tasse: 240, tassen: 240, cup: 240, becher: 200, dose: 400,
   dosen: 400, pkg: 250, pck: 250, packung: 250, paeckchen: 10, bund: 50, handvoll: 30, scheibe: 25, scheiben: 25, stange: 100, stangen: 100,
   zehe: 4, zehen: 4, glas: 300, schaelchen: 125, schale: 125, beutel: 125, wuerfel: 42, blatt: 2, blaetter: 2, zweig: 2, stiel: 2,
+  cups: 240, tablespoon: 15, tablespoons: 15, tbsp: 15, tbsps: 15, tbs: 15, teaspoon: 5, teaspoons: 5, tsp: 5, tsps: 5,
+  ounce: 28.35, ounces: 28.35, oz: 28.35, pound: 453.6, pounds: 453.6, lb: 453.6, lbs: 453.6, pint: 473, pints: 473, quart: 946, quarts: 946,
+  pinch: 0.5, dash: 0.5, can: 400, cans: 400, jar: 300, jars: 300, clove: 4, cloves: 4, slice: 25, slices: 25, handful: 30, bunch: 50, sprig: 2, sprigs: 2,
 }
+
+/** Grams of one cup (240 ml) of things that are much lighter or heavier than water. */
+const CUPS: [RegExp, number][] = [
+  [/puderzucker|staerke/, 120], [/zucker/, 200], [/mehl/, 125], [/honig|sirup|melasse|marmelade|konfituere/, 330], [/kakao|semmelbroesel/, 100],
+  [/haferflocken/, 90], [/reis|linsen|quinoa/, 190], [/spinat|salat|petersilie|basilikum|koriandergruen/, 30], [/cheddar|mozzarella|parmesan|gouda/, 110],
+  [/^(erdnuss|walnuss|pekannuss|mandel|cashew)$/, 120], [/schokolade|rosine/, 170], [/zwiebel|karotte|paprika|beere/, 150], [/champignon|broccoli/, 80],
+]
 
 /** Grams per unit word ("EL", "Liter", "Prise"), or undefined when it is not a unit. */
 export const unitGrams = (unit: string) => UNITS[simplify(unit).split(' ')[0] ?? '']
+
+/** Grams per unit word for a named thing: a cup of flour weighs less than a cup of milk. */
+export const measureGrams = (unit: string, name: string) =>
+  (/^(cups?|tassen?)$/.test(simplify(unit)) && CUPS.find(([pattern]) => pattern.test(simplify(name)))?.[1]) || unitGrams(unit)
 
 /** Grams of one piece of the named thing ("Zwiebel(n)"), or undefined. */
 export const pieceGrams = (name: string) => PIECES.find(([pattern]) => pattern.test(simplify(name)))?.[1]

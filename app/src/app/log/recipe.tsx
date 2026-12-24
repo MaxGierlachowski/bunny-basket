@@ -53,7 +53,7 @@ export default function LogRecipe() {
       <Segmented options={SLOTS.map((s) => ({ value: s, label: slotNames[s] }))} value={slot} onChange={setSlot} />
       <Group>
         {item.ingredients.map((i) => (
-          <ListRow key={i.foodId} title={foods.get(i.foodId)?.name ?? i.foodId} value={grams(Math.round(i.grams * per * portions))} />
+          <ListRow key={i.foodId} title={foods.get(i.foodId)?.name ?? i.foodId} value={grams(Math.round(i.grams * per * portions)) || t('Menge offen')} />
         ))}
       </Group>
       <Button label={t('{kcal} kcal loggen', { kcal: number(n.kcal) })} onPress={done} />
