@@ -1,7 +1,7 @@
 import { lookup } from 'node:dns/promises'
 import { itemFromLine, type ImportedRecipe } from '../../shared/ingredients.ts'
 import { chefkochId, chefkochRecipe } from './chefkoch.ts'
-import { isPrivateAddress } from './security.ts'
+import { isPrivateAddress } from '@mxgi/app-kit/server'
 
 /** Only public https addresses: the server must not be a door into our own network. */
 async function assertPublic(url: URL) {

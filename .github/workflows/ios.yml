@@ -19,6 +19,8 @@ on:
   pull_request:
     paths: [app/**, shared/**, .github/workflows/ios.yml]
   workflow_dispatch:
+    inputs:
+      upload: { description: 'Upload to TestFlight (off, only sign the app as a check)', type: boolean, default: true }
 
 permissions:
   contents: read
@@ -37,7 +39,7 @@ jobs:
       run:
         working-directory: app
     env:
-      UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_P12 != '' }}
+      UPLOAD: ${{ (github.ref_type == 'tag' || inputs.upload) && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_P12 != '' }}
       EXPO_PUBLIC_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
       EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
@@ -55,9 +57,9 @@ jobs:
       - run: npx expo prebuild --platform ios
 
       - name: Compile check, or sign and upload to TestFlight
-        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.0
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.2.0
         with:
-          mode: ${{ env.UPLOAD == 'true' && 'upload' || 'check' }}
+          mode: ${{ env.UPLOAD == 'true' && 'upload' || github.event_name == 'workflow_dispatch' && 'sign' || 'check' }}
           team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
           asc-key-id: ${{ secrets.ASC_KEY_ID }}
           asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
@@ -78,7 +80,7 @@ jobs:
       - id: app
         run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
       - name: Wait until testers can install the build
-        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         with:
           bundle-id: io.mxgi.bunnybasket
           wait-for: ${{ steps.app.outputs.build }}

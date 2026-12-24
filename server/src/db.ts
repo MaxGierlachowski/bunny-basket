@@ -1,23 +1,12 @@
-import { chmodSync, mkdirSync } from 'node:fs'
-import { join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
+import { openSqlite } from '@mxgi/app-kit/sqlite'
+import type { DatabaseSync } from 'node:sqlite'
 
 export type Db = DatabaseSync
 
 /** Opens the SQLite database in DATA_DIR (":memory:" in tests). Accounts live in Logto, users here are just ids. */
 export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
-  let file = ':memory:'
-  if (dataDir !== ':memory:') {
-    mkdirSync(dataDir, { recursive: true, mode: 0o700 })
-    file = join(dataDir, 'bunny-basket.db')
-  }
-  const db = new DatabaseSync(file)
-  if (file !== ':memory:') chmodSync(file, 0o600)
+  const db = openSqlite(dataDir, 'bunny-basket.db')
   db.exec(`
-    PRAGMA journal_mode = WAL;
-    PRAGMA foreign_keys = ON;
-    PRAGMA busy_timeout = 5000;
-
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL DEFAULT '',
