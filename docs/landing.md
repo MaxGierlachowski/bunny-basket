@@ -4,6 +4,8 @@
 
 Die Adressen von `privacy.html` und `delete-account.html` sind in beiden Stores eingetragen und müssen gleich bleiben.
 
+Beim Veröffentlichen kommt `testflight.json` dazu, die nicht im Repo liegt ([Updates](updates.md)).
+
 Vorschau: `cd site && python3 -m http.server`
 
 ## Regeln

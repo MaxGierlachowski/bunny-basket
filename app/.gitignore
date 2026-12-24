@@ -41,6 +41,7 @@ example
 # generated native folders
 /ios
 /android
+/modules/*/android/build/
 
 # Copied from @shopify/react-native-skia by the postinstall script (web Skia)
 public/canvaskit.wasm

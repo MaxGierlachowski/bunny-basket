@@ -9,10 +9,11 @@
 //   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8           App Store Connect team key (Admin)
 //   PLAY_SERVICE_ACCOUNT_JSON                       Play publisher service account
 //   REVIEW_CONTACT_PHONE                            optional, phone for App Review (not kept in the repository)
-import { createHash, createPrivateKey, sign } from 'node:crypto'
+import { createHash, sign } from 'node:crypto'
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs'
 import { join, dirname, basename } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { asc, b64url } from './asc.mjs'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const store = join(root, 'store')
@@ -29,7 +30,6 @@ const pngs = (...p) => {
         .map((f) => join(dir, f))
     : []
 }
-const b64url = (b) => Buffer.from(b).toString('base64url')
 const problems = []
 
 async function step(name, fn) {
@@ -43,34 +43,6 @@ async function step(name, fn) {
 }
 
 // ---------- App Store Connect ----------
-
-function ascToken() {
-  const header = b64url(JSON.stringify({ alg: 'ES256', kid: process.env.ASC_KEY_ID, typ: 'JWT' }))
-  const now = Math.floor(Date.now() / 1000)
-  const payload = b64url(JSON.stringify({ iss: process.env.ASC_ISSUER_ID, iat: now, exp: now + 1100, aud: 'appstoreconnect-v1' }))
-  const key = createPrivateKey(process.env.ASC_KEY_P8.replace(/\\n/g, '\n'))
-  const signature = sign('sha256', Buffer.from(`${header}.${payload}`), { key, dsaEncoding: 'ieee-p1363' })
-  return `${header}.${payload}.${b64url(signature)}`
-}
-
-async function asc(method, path, body) {
-  const res = await fetch(path.startsWith('http') ? path : `https://api.appstoreconnect.apple.com${path}`, {
-    method,
-    headers: { authorization: `Bearer ${ascToken()}`, 'content-type': 'application/json' },
-    body: body ? JSON.stringify(body) : undefined,
-  })
-  const text = await res.text()
-  if (!res.ok) {
-    let detail = text
-    try {
-      detail = JSON.parse(text)
-        .errors.map((e) => `${e.title}: ${e.detail}`)
-        .join('; ')
-    } catch {}
-    throw new Error(`${method} ${path.split('?')[0]} → ${res.status} ${detail}`)
-  }
-  return text ? JSON.parse(text) : {}
-}
 
 async function ios() {
   const locales = config.ios.locales

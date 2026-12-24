@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from '@/lib/auth'
 import { useReminders } from '@/lib/reminders'
 import { useSupportReplies } from '@/lib/support'
 import { useTracking } from '@/lib/tracking'
+import { useUpdates } from '@/lib/updates'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 
@@ -30,6 +31,7 @@ function Navigation() {
   useReminders(signedIn && onboarded)
   useSupportReplies(signedIn && onboarded && !demo)
   useTracking()
+  useUpdates(signedIn && onboarded)
 
   useEffect(() => {
     Uniwind.setTheme(appearance)
