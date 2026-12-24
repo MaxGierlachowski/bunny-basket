@@ -2,7 +2,7 @@ name: Website
 
 # Publishes site/ (product page, privacy policy, account deletion) on GitHub Pages:
 # https://maxgierlachowski.github.io/bunny-basket/
-# Adds testflight.json, the newest TestFlight build for the update prompt in the app (docs/updates.md). ios.yml starts
+# Adds updates.json, the newest TestFlight build for the update prompt in the app (docs/updates.md). ios.yml starts
 # this workflow after every upload. Secrets: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (read only use).
 on:
   push:
@@ -46,22 +46,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      # The website must not depend on Apple: without an answer the published file stays, or there is none.
       - name: Newest TestFlight build
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          LIVE: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/testflight.json
-        # The website must not depend on Apple: without an answer the published file stays, or there is none.
-        run: |
-          if ! node tools/testflight.mjs latest > site/testflight.json; then
-            echo "::warning::App Store Connect did not answer, keeping the published testflight.json"
-            curl -sfL "$LIVE" -o site/testflight.json || rm -f site/testflight.json
-          fi
-          cat site/testflight.json || true
+        continue-on-error: true
+        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+        with:
+          bundle-id: io.mxgi.bunnybasket
+          file: site/updates.json
+          published: https://maxgierlachowski.github.io/bunny-basket/updates.json
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

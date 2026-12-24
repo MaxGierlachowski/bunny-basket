@@ -1,3 +1,4 @@
+import type { SupportConfig } from '@mxgi/app-kit/server'
 import { getConnInfo } from '@hono/node-server/conninfo'
 import { zValidator } from '@hono/zod-validator'
 import { Hono, type Context, type Next } from 'hono'
@@ -17,7 +18,7 @@ import { productByBarcode, searchProducts } from './products.ts'
 import { createToken, deleteToken, isApiToken, readList, tokenInfo, userForToken, writeList } from './integration.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from './security.ts'
-import { supportRoutes, type SupportConfig } from './support.ts'
+import { supportRoutes } from './support.ts'
 
 export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[]; support?: SupportConfig }
 

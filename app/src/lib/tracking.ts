@@ -1,12 +1,9 @@
-import { useSegments } from 'expo-router'
+import { watchVisits } from '@mxgi/app-kit/native'
+import { useScreenViews } from '@mxgi/app-kit/screens'
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
 import { useApp } from '@/store'
 import { useSettings } from '@/store/settings'
-import { flushAnalytics, track, useAnalytics } from './analytics'
-
-/** Coming back sooner than this (the login page, a permission dialog, a glance elsewhere) is the same visit. */
-const NEW_VISIT_MS = 5 * 60_000
+import { analytics, track } from './analytics'
 
 type Persisted = { persist: { hasHydrated: () => boolean; onFinishHydration: (listener: () => void) => () => void } }
 const hydrated = (store: Persisted) =>
@@ -25,30 +22,22 @@ const appOpened = () => {
 
 /** The first start, app opens, and a retry of unsent events on every return. Returns the cleanup. */
 export function startTracking(): () => void {
+  let stop: (() => void) | undefined
   let stopped = false
-  void Promise.all([hydrated(useAnalytics), hydrated(useSettings), hydrated(useApp)]).then(() => {
+  void Promise.all([analytics.ready, hydrated(useSettings), hydrated(useApp)]).then(() => {
     if (stopped) return
     // Undecided and not set up yet: a new install. After an update the onboarding is already done.
-    if (useAnalytics.getState().consent === null && !useSettings.getState().onboarded) track('app_installed')
-    appOpened()
-  })
-  let leftAt = 0
-  const sub = AppState.addEventListener('change', (state) => {
-    if (state === 'background') leftAt = Date.now()
-    if (state !== 'active' || !leftAt) return
-    if (Date.now() - leftAt > NEW_VISIT_MS) appOpened()
-    leftAt = 0
-    void flushAnalytics()
+    if (analytics.getState().consent === null && !useSettings.getState().onboarded) track('app_installed')
+    stop = watchVisits({ opened: appOpened, returned: () => void analytics.flush() })
   })
   return () => {
     stopped = true
-    sub.remove()
+    stop?.()
   }
 }
 
 /** App opens and every screen by its route pattern ("/recipe/[id]"), so no ids are sent. Mounted once in the root layout. */
 export function useTracking() {
-  const path = `/${useSegments().filter((s) => !s.startsWith('(')).join('/')}`
-  useEffect(() => track('screen_view', { __path: path }), [path])
+  useScreenViews(track)
   useEffect(() => startTracking(), [])
 }

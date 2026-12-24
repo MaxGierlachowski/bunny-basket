@@ -31,7 +31,6 @@ concurrency:
 
 env:
   RELEASE: ${{ inputs.release || (github.ref_type == 'tag' && github.ref_name) || '' }}
-  KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
 jobs:
   phone:
@@ -58,26 +57,14 @@ jobs:
       - run: npm test -- --ci
       - run: npx expo prebuild --platform android --no-install
 
-      - name: Warn about test signing
-        # Without the upload key the APK is signed with the public debug key: fine for testing,
-        # but an APK signed with the upload key will not install over it later.
-        if: env.KEYSTORE == ''
-        run: echo "::warning::Signed with the debug key. Set the shared upload key secrets (ANDROID_KEYSTORE_BASE64 and its passwords) for real releases."
-
-      - name: Signing key
-        if: env.KEYSTORE != ''
-        env:
-          STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.p12"
-          {
-            echo "BUNNY_STORE_FILE=$RUNNER_TEMP/upload.p12"
-            echo "BUNNY_STORE_PASSWORD=$STORE_PASSWORD"
-            echo "BUNNY_KEY_ALIAS=${KEY_ALIAS:-upload}"
-            echo "BUNNY_KEY_PASSWORD=${KEY_PASSWORD:-$STORE_PASSWORD}"
-          } >> "$GITHUB_ENV"
+      - uses: MaxGierlachowski/app-kit/actions/android-signing@v0.1.0
+        with:
+          keystore: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          store-password: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          key-alias: ${{ secrets.ANDROID_KEY_ALIAS }}
+          key-password: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          # Without the key the APK is signed with the public debug key: fine for testing.
+          required: false
 
       - name: Build release APK
         working-directory: app/android

@@ -3,7 +3,7 @@ import { router } from 'expo-router'
 import { Switch, Text, View } from 'react-native'
 import { STORES, type StoreId } from '@shared/aisles.ts'
 import { Button, Group, ListRow, Page, Segmented } from '@/components/ui'
-import { analyticsAvailable, useAnalytics } from '@/lib/analytics'
+import { analyticsAvailable, setConsent, useAnalytics } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { dialog } from '@/lib/dialog'
 import { enableReminders } from '@/lib/reminders'
@@ -30,8 +30,7 @@ export default function Settings() {
   const support = useSupport((s) => s.available) && !demo
   const unread = useUnreadReply()
   const lastSynced = useApp((s) => s.sync.lastSyncedAt)
-  const consent = useAnalytics((s) => s.consent)
-  const setConsent = useAnalytics((s) => s.setConsent)
+  const { consent } = useAnalytics()
 
   const leave = () =>
     demo ? signOut() : dialog(t('Abmelden?'), t('Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.'), [
@@ -110,7 +109,7 @@ export default function Settings() {
           <ListRow
             title={t('Nutzungsdaten teilen')}
             sub={t('Hilft uns, Bunny Basket besser zu machen')}
-            right={<Switch value={consent === true} onValueChange={setConsent} trackColor={{ true: c.primary }} />}
+            right={<Switch value={consent === true} onValueChange={(on) => void setConsent(on)} trackColor={{ true: c.primary }} />}
           />
         ) : null}
         {demo ? null : <ListRow

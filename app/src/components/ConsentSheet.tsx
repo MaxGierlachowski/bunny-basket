@@ -1,8 +1,7 @@
-import { useSyncExternalStore } from 'react'
 import { Linking, Modal, Pressable, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { Bunny } from '@/components/Bunny'
-import { analyticsAvailable, useAnalytics } from '@/lib/analytics'
+import { analyticsAvailable, setConsent, useAnalytics } from '@/lib/analytics'
 import { lang, t } from '@/lib/i18n'
 
 const PRIVACY_URL = `https://maxgierlachowski.github.io/bunny-basket/privacy.html${lang === 'en' ? '#en' : ''}`
@@ -10,12 +9,10 @@ const PRIVACY_URL = `https://maxgierlachowski.github.io/bunny-basket/privacy.htm
 /** Asks once, on the first start, whether usage data may be sent. Both answers are equally easy; closing counts as no. */
 export function ConsentSheet() {
   const insets = useSafeAreaInsets()
-  const consent = useAnalytics((s) => s.consent)
-  const setConsent = useAnalytics((s) => s.setConsent)
-  const hydrated = useSyncExternalStore(useAnalytics.persist.onFinishHydration, useAnalytics.persist.hasHydrated, () => true)
-  if (!analyticsAvailable || !hydrated || consent !== null) return null
+  const { consent, loaded } = useAnalytics()
+  if (!analyticsAvailable || !loaded || consent !== null) return null
   return (
-    <Modal transparent animationType="fade" visible onRequestClose={() => setConsent(false)} statusBarTranslucent navigationBarTranslucent>
+    <Modal transparent animationType="fade" visible onRequestClose={() => void setConsent(false)} statusBarTranslucent navigationBarTranslucent>
       <View className="flex-1 justify-end bg-black/40 px-3" style={{ paddingBottom: insets.bottom + 12 }}>
         <View className="gap-3 rounded-card bg-surface p-4">
           <View className="items-center">
@@ -34,8 +31,8 @@ export function ConsentSheet() {
             <Text className="text-[15px] font-semibold text-primary">{t('Datenschutz')}</Text>
           </Pressable>
           <View className="flex-row gap-3">
-            <Answer label={t('Nein, danke')} onPress={() => setConsent(false)} />
-            <Answer label={t('Ja, gern')} onPress={() => setConsent(true)} />
+            <Answer label={t('Nein, danke')} onPress={() => void setConsent(false)} />
+            <Answer label={t('Ja, gern')} onPress={() => void setConsent(true)} />
           </View>
         </View>
       </View>

@@ -1,13 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
-import { useAnalytics } from '@/lib/analytics'
+import { analytics } from '@/lib/analytics'
 import { ConsentSheet } from '../ConsentSheet'
 
 jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }))
 jest.mock('@/components/Bunny', () => ({ Bunny: () => null }))
 jest.mock('@/lib/analytics', () => ({ ...jest.requireActual('@/lib/analytics'), analyticsAvailable: true }))
 
-beforeEach(() => act(() => useAnalytics.setState({ consent: null, id: null, queue: [] })))
+// The empty storage: nobody answered yet.
+beforeEach(() => act(() => analytics.reload()))
 
 test.each([
   ['Ja, gern', true],
@@ -19,6 +20,6 @@ test.each([
     </SafeAreaProvider>,
   )
   await fireEvent.press(screen.getByText(label))
-  await waitFor(() => expect(useAnalytics.getState().consent).toBe(consent))
+  await waitFor(() => expect(analytics.getState().consent).toBe(consent))
   expect(screen.queryByText(label)).toBeNull()
 })
