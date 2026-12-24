@@ -14,10 +14,10 @@ name: iOS
 on:
   push:
     branches: [main]
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
     tags: ['[0-9]*']
   pull_request:
-    paths: [app/**, shared/**, .github/workflows/ios.yml, .github/scripts/ios-build.sh]
+    paths: [app/**, shared/**, .github/workflows/ios.yml]
   workflow_dispatch:
 
 permissions:
@@ -37,8 +37,11 @@ jobs:
       run:
         working-directory: app
     env:
-      RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       UPLOAD: ${{ (github.ref_type == 'tag' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' && secrets.IOS_DIST_P12 != '' }}
+      EXPO_PUBLIC_RELEASE: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
+      EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
+      EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
+      EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,46 +54,38 @@ jobs:
       - run: npm run typecheck
       - run: npx expo prebuild --platform ios
 
-      - name: Compile check (unsigned)
-        if: env.UPLOAD != 'true'
-        env:
-          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
-        run: ../.github/scripts/ios-build.sh check
-
-      - name: Sign and upload to TestFlight
-        if: env.UPLOAD == 'true'
-        env:
-          EXPO_PUBLIC_RELEASE: ${{ env.RELEASE }}
-          EXPO_PUBLIC_API_URL: ${{ vars.API_URL || 'https://bunny-basket.hosting.home.mxgi.io' }}
-          EXPO_PUBLIC_ANALYTICS_URL: ${{ vars.ANALYTICS_URL || 'https://analytics.hosting.home.mxgi.io/api' }}
-          EXPO_PUBLIC_ANALYTICS_SECRET: ${{ secrets.ANALYTICS_CLIENT_SECRET }}
-          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-          IOS_DIST_P12: ${{ secrets.IOS_DIST_P12 }}
-          IOS_DIST_PASSWORD: ${{ secrets.IOS_DIST_PASSWORD }}
-        run: ../.github/scripts/ios-build.sh upload
+      - name: Compile check, or sign and upload to TestFlight
+        uses: MaxGierlachowski/app-kit/actions/ios-build@v0.1.0
+        with:
+          mode: ${{ env.UPLOAD == 'true' && 'upload' || 'check' }}
+          team-id: ${{ vars.APPLE_TEAM_ID || secrets.APPLE_TEAM_ID }}
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
+          certificate: ${{ secrets.IOS_DIST_P12 }}
+          certificate-password: ${{ secrets.IOS_DIST_PASSWORD }}
 
   testflight:
     needs: ios
     if: needs.ios.outputs.uploaded == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 70
+    timeout-minutes: 100
     permissions:
       contents: read
       actions: write # starts pages.yml
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
+      - id: app
+        run: echo "build=$(node -p "require('./app/app.json').expo.ios.buildNumber")" >> "$GITHUB_OUTPUT"
       - name: Wait until testers can install the build
-        env:
-          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
-          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
-          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
-        run: node tools/testflight.mjs wait "$(node -p "require('./app/app.json').expo.ios.buildNumber")"
+        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+        with:
+          bundle-id: io.mxgi.bunnybasket
+          wait-for: ${{ steps.app.outputs.build }}
+          file: ${{ runner.temp }}/updates.json
+          asc-key-id: ${{ secrets.ASC_KEY_ID }}
+          asc-issuer-id: ${{ secrets.ASC_ISSUER_ID }}
+          asc-key: ${{ secrets.ASC_KEY_P8 }}
       - name: Publish the build number
         env:
           GH_TOKEN: ${{ github.token }}

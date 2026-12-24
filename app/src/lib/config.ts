@@ -8,4 +8,4 @@ export const API_RESOURCE = process.env.EXPO_PUBLIC_API_RESOURCE || 'https://bun
 export const REDIRECT_URI = 'bunnybasket://callback'
 export const APP_STORE_ID = '6850352480'
 /** Newest TestFlight build, written by .github/workflows/pages.yml (docs/updates.md). */
-export const TESTFLIGHT_FILE = 'https://maxgierlachowski.github.io/bunny-basket/testflight.json'
+export const UPDATES_FILE = 'https://maxgierlachowski.github.io/bunny-basket/updates.json'

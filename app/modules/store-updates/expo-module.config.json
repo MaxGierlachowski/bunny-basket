@@ -1,9 +1,0 @@
-{
-  "platforms": ["apple", "android"],
-  "apple": {
-    "modules": ["StoreUpdatesModule"]
-  },
-  "android": {
-    "modules": ["io.mxgi.storeupdates.StoreUpdatesModule"]
-  }
-}
