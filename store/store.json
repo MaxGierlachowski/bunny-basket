@@ -1,24 +1,61 @@
 {
+  "bundleId": "io.mxgi.bunnybasket",
+  "locales": [
+    "de-DE",
+    "en-US"
+  ],
   "privacyUrl": "https://maxgierlachowski.github.io/bunny-basket/privacy.html",
   "supportUrl": "https://maxgierlachowski.github.io/bunny-basket/",
   "marketingUrl": "https://maxgierlachowski.github.io/bunny-basket/",
+  "copyright": "2026 Maximilian Gierlachowski",
+  "review": {
+    "firstName": "Maximilian",
+    "lastName": "Gierlachowski",
+    "email": "play-store@alias.mxgi.io",
+    "demoAccountRequired": false
+  },
   "ios": {
-    "locales": [
-      "de-DE",
-      "en-US"
-    ],
-    "screenshotDisplayType": "APP_IPHONE_67",
-    "review": {
-      "firstName": "Maximilian",
-      "lastName": "Gierlachowski",
-      "email": "play-store@alias.mxgi.io"
+    "primaryCategory": "FOOD_AND_DRINK",
+    "secondaryCategory": "HEALTH_AND_FITNESS",
+    "ageRating": {
+      "alcoholTobaccoOrDrugUseOrReferences": "NONE",
+      "contests": "NONE",
+      "gamblingSimulated": "NONE",
+      "gunsOrOtherWeapons": "NONE",
+      "horrorOrFearThemes": "NONE",
+      "matureOrSuggestiveThemes": "NONE",
+      "medicalOrTreatmentInformation": "NONE",
+      "profanityOrCrudeHumor": "NONE",
+      "sexualContentGraphicAndNudity": "NONE",
+      "sexualContentOrNudity": "NONE",
+      "violenceCartoonOrFantasy": "NONE",
+      "violenceRealistic": "NONE",
+      "violenceRealisticProlongedGraphicOrSadistic": "NONE",
+      "advertising": false,
+      "ageAssurance": false,
+      "datingAndRelationships": false,
+      "gambling": false,
+      "healthOrWellnessTopics": true,
+      "lootBox": false,
+      "messagingAndChat": false,
+      "parentalControls": false,
+      "sharedLocation": false,
+      "socialMedia": false,
+      "unrestrictedWebAccess": false,
+      "userGeneratedContent": false
+    },
+    "screenshots": {
+      "APP_IPHONE_67": "screenshots/ios"
     }
   },
   "android": {
-    "locales": [
-      "de-DE",
-      "en-US"
-    ],
-    "contactEmail": "play-store@alias.mxgi.io"
+    "defaultLanguage": "de-DE",
+    "contactEmail": "play-store@alias.mxgi.io",
+    "contactWebsite": "https://maxgierlachowski.github.io/bunny-basket/",
+    "images": {
+      "icon": "graphics/icon-512.png",
+      "featureGraphic": "graphics/feature-graphic.png",
+      "phoneScreenshots": "screenshots/android"
+    }
   }
 }

@@ -8,7 +8,7 @@ Nutrition app: recipes, week plan, shopping list sorted by Austrian supermarket 
 - `shared/` Pure TypeScript used by app and server. No React, no Node APIs. Imports between shared files use explicit `.ts` extensions.
 - `server/` Hono API on Node 24 (native TypeScript, `node:sqlite`). Run with `node src/index.ts`, test with `npm test` (node:test).
 - `site/` Landing page, privacy policy and account deletion on GitHub Pages, plain HTML (`docs/landing.md`).
-- `store/` Store listings, uploaded by `tools/store-upload.mjs`.
+- `store/` Store listings, uploaded by the "Store listing" workflow (`actions/store-listing` of app-kit).
 - `docs/` Public docs only (API, aisle orders, landing page, analytics, updates). The Doop canvas is the source of truth for the UI (every screen in light and dark).
 
 ## Rules

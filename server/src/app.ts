@@ -17,7 +17,7 @@ import { chefkochRecipe, discover } from './chefkoch.ts'
 import { productByBarcode, searchProducts } from './products.ts'
 import { createToken, deleteToken, isApiToken, readList, tokenInfo, userForToken, writeList } from './integration.ts'
 import { importRecipe } from './recipeImport.ts'
-import { Limiter, clientIp, tooMany } from './security.ts'
+import { Limiter, clientIp, tooMany } from '@mxgi/app-kit/server'
 import { supportRoutes } from './support.ts'
 
 export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[]; support?: SupportConfig }

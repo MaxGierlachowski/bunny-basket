@@ -49,7 +49,7 @@ jobs:
       # The website must not depend on Apple: without an answer the published file stays, or there is none.
       - name: Newest TestFlight build
         continue-on-error: true
-        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.1.0
+        uses: MaxGierlachowski/app-kit/actions/update-feed@v0.2.0
         with:
           bundle-id: io.mxgi.bunnybasket
           file: site/updates.json

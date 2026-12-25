@@ -97,7 +97,11 @@
       [
         "@mxgi/app-kit/app.plugin.js",
         {
-          "androidSigning": true
+          "androidSigning": true,
+          "privacy": {
+            "analytics": true,
+            "linked": ["Name", "EmailAddress", "Health", "PhotosorVideos", "AudioData", "OtherUserContent", "CustomerSupport", "UserID"]
+          }
         }
       ],
       [

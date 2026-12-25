@@ -1,8 +1,6 @@
-import { createAnalytics, describeDevice } from '@mxgi/app-kit/analytics'
+import { createAnalytics } from '@mxgi/app-kit/analytics'
+import { deviceFacts } from '@mxgi/app-kit/device'
 import { useAnalyticsState } from '@mxgi/app-kit/native'
-import * as Application from 'expo-application'
-import * as Device from 'expo-device'
-import { getLocales } from 'expo-localization'
 import { Platform } from 'react-native'
 import { useSettings } from '@/store/settings'
 import { keyValue } from '@/store/storage'
@@ -25,15 +23,7 @@ export const analytics = createAnalytics({
   storage: keyValue,
   storageKey: 'bunny-basket-analytics',
   context: () => ({ demo: useSettings.getState().demo || undefined }),
-  ...describeDevice({
-    app: 'bunny-basket',
-    release: `${Application.nativeApplicationVersion} (${Application.nativeBuildVersion})`,
-    country: getLocales()[0]?.regionCode,
-    os: Platform.OS === 'ios' ? 'ios' : 'android',
-    osVersion: Device.osVersion,
-    brand: Device.brand,
-    model: Device.modelName,
-  }),
+  ...deviceFacts('bunny-basket'),
 })
 
 export const { available: analyticsAvailable, track, setConsent } = analytics
