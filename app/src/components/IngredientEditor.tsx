@@ -59,7 +59,9 @@ export function IngredientEditor({ value, onChange }: { value: Ingredient[]; onC
                   ) : null}
                 </View>
                 <TextInput
-                  value={String(i.grams)}
+                  value={i.grams ? String(i.grams) : ''}
+                  placeholder="?"
+                  placeholderTextColor={c.accent}
                   onChangeText={(t) => onChange(value.map((x, m) => (m === n ? { ...x, grams: Number(t.replace(/\D/g, '')) || 0 } : x)))}
                   keyboardType="number-pad"
                   accessibilityLabel={`Gramm ${food?.name ?? ''}`}

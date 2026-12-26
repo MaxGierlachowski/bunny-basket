@@ -4,6 +4,7 @@ import type { SyncResponse } from '@shared/sync.ts'
 import { localChanges, removeStarterRecipes, useApp } from '@/store'
 import { today } from './days'
 import { ApiError, api } from './api'
+import { repairImports } from './repairImports'
 
 /**
  * Pull and push with the server: send everything changed since the last sync, merge the answer (newer wins).
@@ -37,6 +38,7 @@ async function syncOnce() {
       cursor = data.cursor
     }
     removeStarterRecipes(today())
+    repairImports()
     useSyncStatus.setState({ status: 'idle' })
     return true
   } catch (e) {

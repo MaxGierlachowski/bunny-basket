@@ -5,7 +5,7 @@ import { Image } from 'expo-image'
 import { Pressable, ScrollView, Share, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { shortName } from '@shared/foods.ts'
-import { recipePortion, round } from '@shared/nutrition.ts'
+import { isUncounted, recipePortion, round } from '@shared/nutrition.ts'
 import { Emoji } from '@/components/Emoji'
 import { Badge, Button, Card, Group, IconButton, ListRow, SectionHeader, Stepper } from '@/components/ui'
 import { dishTint, recipeEmoji } from '@/data/art'
@@ -41,7 +41,7 @@ export default function RecipeDetail() {
   const fromSource = !!recipe.nutrition && portion.kcal === Math.round(recipe.nutrition.kcal)
   const factor = portions / recipe.servings
   const prep = recipe.category === 'prep'
-  const missing = recipe.ingredients.filter((i) => !foods.get(i.foodId)?.per100.kcal && i.grams > 5)
+  const missing = recipe.ingredients.filter((i) => isUncounted(i, foods.get(i.foodId)))
   const favorite = () => useApp.getState().put('recipe', { ...recipe, favorite: !recipe.favorite })
 
   const more = () =>
@@ -60,7 +60,7 @@ export default function RecipeDetail() {
 
   const share = () =>
     Share.share({
-      message: `${recipe.name} (${t('{n} Portionen', { n: recipe.servings })})\n\n${recipe.ingredients.map((i) => `• ${i.text ?? `${grams(i.grams)} ${foods.get(i.foodId)?.name ?? ''}`}`).join('\n')}\n\n${recipe.steps.map((s, n) => `${n + 1}. ${s}`).join('\n')}`,
+      message: `${recipe.name} (${t('{n} Portionen', { n: recipe.servings })})\n\n${recipe.ingredients.map((i) => `• ${i.text ?? `${grams(i.grams)} ${foods.get(i.foodId)?.name ?? ''}`.trim()}`).join('\n')}\n\n${recipe.steps.map((s, n) => `${n + 1}. ${s}`).join('\n')}`,
     })
 
   return (
@@ -115,7 +115,7 @@ export default function RecipeDetail() {
           {fromSource ? (
             <Text className="px-1 text-[13px] text-ink-2">{t('Nährwerte laut {source}, weil nicht alle Zutaten in der Datenbank sind.', { source: hostOf(recipe.source) })}</Text>
           ) : missing.length ? (
-            <Text className="px-1 text-[13px] text-ink-2">{t('Ohne Nährwerte: {names}. Die kcal sind deshalb eher zu niedrig.', { names: missing.map((i) => foods.get(i.foodId)?.name).join(', ') })}</Text>
+            <Text className="px-1 text-[13px] text-ink-2">{t('Nährwerte oder Menge fehlen: {names}. Die kcal sind deshalb eher zu niedrig.', { names: missing.map((i) => foods.get(i.foodId)?.name).join(', ') })}</Text>
           ) : null}
           <Card className="gap-3">
             <View className="flex-row items-center justify-between">
@@ -156,7 +156,7 @@ export default function RecipeDetail() {
                   }
                   title={food ? shortName(food) : t('Unbekannte Zutat')}
                   sub={i.text}
-                  value={`${number(Math.round(i.grams * factor))} ${food?.unit ?? 'g'}`}
+                  value={i.grams ? `${number(Math.round(i.grams * factor))} ${food?.unit ?? 'g'}` : t('Menge offen')}
                   right={<LetterTile name={food ? shortName(food) : '?'} size={26} />}
                   onPress={() => setTicked(done ? ticked.filter((t) => t !== key) : [...ticked, key])}
                 />

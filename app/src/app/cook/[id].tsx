@@ -66,7 +66,7 @@ export default function CookMode() {
             {recipe.ingredients.map((i) => (
               <View key={i.foodId} className="flex-row justify-between border-b border-line py-2">
                 <Text className="text-[20px] text-ink">{foods.get(i.foodId)?.name}</Text>
-                <Text className="text-[20px] text-ink-2">{grams(Math.round(i.grams * factor))}</Text>
+                <Text className="text-[20px] text-ink-2">{grams(Math.round(i.grams * factor)) || t('Menge offen')}</Text>
               </View>
             ))}
           </>

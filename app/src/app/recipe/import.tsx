@@ -69,7 +69,7 @@ export default function ImportRecipe() {
           <Text className="px-1 text-[15px] font-semibold text-ink">{t('{n} Zutaten', { n: draft.items.length })}</Text>
           <Group>
             {draft.items.map((item, i) => (
-              <ListRow key={i} title={item.text} value={item.grams ? `${item.grams} g` : undefined} />
+              <ListRow key={i} title={item.text} value={item.grams ? `${item.grams} g` : t('Menge offen')} />
             ))}
           </Group>
           <Text className="px-1 text-[13px] text-ink-2">{t('Zutaten werden mit der Lebensmitteldatenbank verknüpft. Was fehlt, kannst du im nächsten Schritt ergänzen.')}</Text>
