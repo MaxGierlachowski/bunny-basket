@@ -23,7 +23,7 @@ export type Food = {
   quantity?: string
 }
 
-/** grams is ml for liquids. text is the line from the recipe source, e.g. "2 Zwiebel(n)". */
+/** grams is ml for liquids, 0 means the amount is open (the recipe did not say it clearly). text is the line from the recipe source, e.g. "2 Zwiebel(n)". */
 export type Ingredient = { foodId: string; grams: number; text?: string }
 
 export type RecipeCategory = 'alltag' | 'prep' | 'fruehstueck' | 'snack'

@@ -102,20 +102,20 @@ export function undoLog(id: string) {
 
 /**
  * Imported ingredient lines to foods: the BLS key Chefkoch gives, else the best name match (own foods first).
- * Unknown ones become own foods without values; the recipe then uses the nutrients the source states.
+ * Water is left out, an unknown amount stays open (0). Unknown ones become own foods without values; the recipe then uses the nutrients the source states.
  */
 export function ingredientsFromItems(items: ImportItem[], foods: Map<string, Food>) {
   const own: Food[] = []
   const known = alive(state().food)
   const ingredients = items.flatMap((item) => {
-    if (!item.name) return []
+    if (!item.name || /^wasser\b/i.test(item.name)) return []
     let food = (item.bls && blsFood(`bls:${item.bls}`)) || matchFood(item.name, known)
     if (!food) {
       const id = `own-${slug(item.name)}`
       food = foods.get(id) ?? { id, name: item.name.replace(/^\w/, (ch) => ch.toUpperCase()), source: 'own', department: 'sonstiges', per100: { kcal: 0, protein: 0, carbs: 0, fat: 0 } }
       if (!foods.has(id)) own.push(food)
     }
-    return [{ foodId: food.id, grams: item.grams ?? 100, text: item.text }]
+    return [{ foodId: food.id, grams: item.grams ?? 0, text: item.text }]
   })
   if (own.length) state().putMany('food', own)
   return ingredients
