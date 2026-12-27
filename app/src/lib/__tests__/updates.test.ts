@@ -25,7 +25,7 @@ jest.mock('@mxgi/app-kit/native', () => ({
       return () => mockUpdater.listeners.delete(listener)
     },
     check: () => mockUpdater.check(),
-    downloaded: async () => undefined,
+    getProgress: () => null,
     present: async () => mockUpdater.set({ waiting: null, asking: mockUpdater.state.waiting }),
     dismiss: () => mockUpdater.set({ ...mockUpdater.state, asking: null }),
     accept: (...offer: []) => mockUpdater.accept(...offer),
@@ -59,13 +59,6 @@ test('TestFlight: names the build, the button accepts the offer', async () => {
   expect(open()?.message).toContain('1.0.0 (6)')
   open()!.buttons[0].onPress!()
   expect(mockUpdater.accept).toHaveBeenCalledWith(offer)
-})
-
-test('a finished download from Google Play asks for a restart', async () => {
-  await renderHook(() => useUpdates(true))
-  await found({ ...offer, kind: 'restart', source: 'play' })
-  await settle()
-  expect(open()?.buttons.map((b) => b.text)).toEqual(['Neu starten', 'Später'])
 })
 
 test('waits outside the tabs and while another dialog is open, looks for nothing before the sign-in', async () => {

@@ -4,7 +4,7 @@ Gibt es dort, wo die App installiert wurde, eine neuere Version, zeigt sie einen
 
 | Installiert über | Neueste Version | Dialog | Ziel |
 | --- | --- | --- | --- |
-| Google Play (auch interner Test) | Play In-App Updates | von Google, danach „Update geladen“ | lädt im Hintergrund, dann Neustart |
+| Google Play (auch interner Test) | Play In-App Updates | von Google | lädt im Hintergrund, Banner mit Fortschritt, dann „Installieren“ |
 | App Store | `itunes.apple.com/lookup`, Land des Geräts, sonst Österreich | unserer | App Store Seite |
 | TestFlight | [`updates.json`](https://maxgierlachowski.github.io/bunny-basket/updates.json) | unserer | TestFlight |
 | APK, Xcode, Simulator, Web | keine | keiner | |
@@ -12,6 +12,8 @@ Gibt es dort, wo die App installiert wurde, eine neuere Version, zeigt sie einen
 Die Logik (Herkunft, Vergleich, „Später“, Googles Bibliothek `com.google.android.play:app-update` unter den Play Core SDK Terms, nicht Open Source) kommt aus [app-kit](https://github.com/MaxGierlachowski/app-kit), das alle unsere Apps teilen. Hier stehen nur Adresse, Zeitpunkt und Dialoge: `app/src/lib/updates.ts`.
 
 **Wann:** beim Start und bei jeder Rückkehr, höchstens alle 15 Minuten, und nur auf den vier Tabs ohne offene Tastatur oder anderen Dialog. Nach einer Frage ist zu dieser Version einen Tag Ruhe, egal wie die Antwort war. Offline und bei Fehlern passiert nichts.
+
+**Banner:** Nach dem Ja zu Googles Dialog steht über der Tableiste, wie weit der Download ist, und danach „Installieren“ (`app/src/components/UpdateBanner.tsx`). Es bleibt bis zur Installation, auch nach einem Neustart der App. TestFlight und App Store laden selbst und melden der App keinen Fortschritt, dort gibt es keinen Banner.
 
 **TestFlight erkennen:** Der Beleg heißt dort `sandboxReceipt`, im App Store `receipt`. Builds aus Xcode haben zusätzlich ein `embedded.mobileprovision` und zählen nicht.
 
