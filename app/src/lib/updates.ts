@@ -9,18 +9,13 @@ import { dialog, useDialog } from './dialog'
 import { t } from './i18n'
 
 /** Tells people about a newer version in the store this copy came from (docs/updates.md). */
-const updater = createAppUpdater({ feedUrl: UPDATES_FILE, homeCountry: 'AT', storage: keyValue, storageKey: 'bunny-basket-updates' })
+export const updater = createAppUpdater({ feedUrl: UPDATES_FILE, homeCountry: 'AT', storage: keyValue, storageKey: 'bunny-basket-updates' })
 
 function ask(offer: UpdateOffer) {
-  const restart = offer.kind === 'restart'
   const version = offer.source === 'testflight' ? `${offer.version} (${offer.build})` : offer.version
-  const message = restart
-    ? t('Starte Bunny Basket neu, um es fertig zu installieren.')
-    : offer.source === 'play'
-      ? t('Eine neue Version ist bei Google Play.')
-      : t('Version {version} ist da. Mit einem Tipp geht es zum Update.', { version: version ?? '' })
-  dialog(restart ? t('Update geladen') : t('Update verfügbar'), message, [
-    { text: restart ? t('Neu starten') : t('Aktualisieren'), onPress: () => void updater.accept(offer) },
+  const message = offer.source === 'play' ? t('Eine neue Version ist bei Google Play.') : t('Version {version} ist da. Mit einem Tipp geht es zum Update.', { version: version ?? '' })
+  dialog(t('Update verfügbar'), message, [
+    { text: t('Aktualisieren'), onPress: () => void updater.accept(offer) },
     { text: t('Später'), style: 'cancel' },
   ])
 }
