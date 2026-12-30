@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
+import { HOUSEHOLD_IMAGE_BYTES } from '../src/images.ts'
 import type { Net } from '../src/net.ts'
 import { TOOLS } from '../src/tools/index.ts'
 import { get, mcpAudience, post, testApp, token, type App } from './helpers.ts'
@@ -312,4 +313,65 @@ test('Chefkoch and recipe links are imported like in the app', async () => {
   } finally {
     globalThis.fetch = realFetch
   }
+})
+
+test('server writes win over a record from a phone whose clock is ahead, and arrive through /api/sync', async () => {
+  const { app, appToken, call } = await agent()
+  const ahead = () => new Date(Date.now() + 5 * 60_000).toISOString()
+  const fromPhone = async (kind: string, data: any) => post(app, '/api/sync', { cursor: 0, changes: [{ kind, id: data.id, updatedAt: ahead(), data }] }, appToken)
+  const synced = async (kind: string, id: string) => (await sync(app, appToken)).find((r) => r.kind === kind && r.id === id)
+
+  const created = await call('create_recipe', { name: 'Alt' })
+  const stored = (await synced('recipe', created.id)).data
+  await fromPhone('recipe', stored)
+  const before = (await synced('recipe', created.id)).updatedAt
+  assert.equal((await call('update_recipe', { id: created.id, name: 'Neu' })).name, 'Neu')
+  assert.equal((await call('get_recipe', { id: created.id })).name, 'Neu')
+  const after = await synced('recipe', created.id)
+  assert.equal(after.data.name, 'Neu')
+  assert.ok(after.updatedAt > before)
+
+  // A new picture is not swept away right after it was stored
+  await fromPhone('recipe', after.data)
+  const { image } = await call('set_recipe_image', { id: created.id, data: PNG })
+  assert.equal((await app.request(new URL(image).pathname)).status, 200)
+  assert.equal((await synced('recipe', created.id)).data.image, image)
+
+  await fromPhone('recipe', { ...after.data, image })
+  await call('delete_recipe', { id: created.id })
+  assert.equal((await synced('recipe', created.id)).deleted, true)
+  await assert.rejects(call('get_recipe', { id: created.id }), /not found/)
+
+  // The list API too
+  const { token: listToken } = (await (await post(app, '/api/token', {}, appToken)).json()) as { token: string }
+  await fromPhone('list', { id: 'milch', name: 'Milch', department: 'milch', done: false, addedBy: 'anna' })
+  await post(app, '/api/v1/list', { items: [{ name: 'Milch', note: '2 Liter' }] }, listToken)
+  assert.equal((await synced('list', 'milch')).data.note, '2 Liter')
+})
+
+test('plan_recipe tells what it replaced', async () => {
+  const { call, client } = await agent()
+  const first = await call('create_recipe', { name: 'Gulasch' })
+  const second = await call('create_recipe', { name: 'Linsencurry' })
+  const planned = await call('plan_recipe', { recipeId: first.id, day: '2027-01-04', addToList: false })
+  assert.equal(planned.replaced, null)
+  const again = await call('plan_recipe', { recipeId: second.id, day: '2027-01-04', addToList: false })
+  assert.deepEqual(again.replaced, { ...planned.entry, recipe: 'Gulasch' })
+  assert.equal(again.entry.recipe, 'Linsencurry')
+  const tool = (await client.listTools()).tools.find((t) => t.name === 'plan_recipe')!
+  assert.equal(tool.annotations?.destructiveHint, true)
+})
+
+test('stored pictures have a limit per household, replacing still works when it fits', async () => {
+  const { call, db } = await agent()
+  const full = await call('create_recipe', { name: 'Großes Bild' })
+  const other = await call('create_recipe', { name: 'Anderes' })
+  const { household_id: householdId } = db.prepare("SELECT household_id FROM household_members WHERE user_id = 'anna'").get() as any
+  // A stored picture of 200 MB less 10 bytes, counted by its size column
+  db.prepare("INSERT INTO images (id, household_id, recipe_id, type, data, size, created_at) VALUES ('big', ?, ?, 'png', x'00', ?, '2026-12-30')").run(householdId, full.id, HOUSEHOLD_IMAGE_BYTES - 10)
+  await assert.rejects(call('set_recipe_image', { id: other.id, data: PNG }), /stored pictures are full \(200 MB/)
+  const replaced = await call('set_recipe_image', { id: full.id, data: PNG }) // its own picture does not count
+  assert.match(replaced.image, /\.png$/)
+  assert.equal((db.prepare("SELECT count(*) AS n FROM images WHERE id = 'big'").get() as any).n, 0)
+  assert.ok(await call('set_recipe_image', { id: other.id, data: PNG }))
 })
