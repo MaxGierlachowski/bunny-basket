@@ -48,14 +48,18 @@ export const planTools = [
   tool({
     name: 'plan_recipe',
     title: 'Plan a recipe',
-    description: 'Plans a recipe for a day and meal. One recipe per day and meal: what was planned there is replaced. Like the app, the ingredients for these portions go onto the shopping list unless addToList is false.',
+    description: 'Plans a recipe for a day and meal. One recipe per day and meal: what was planned there is replaced and returned as `replaced` (check get_week_plan first if that matters). Like the app, the ingredients for these portions go onto the shopping list unless addToList is false.',
     input: z.object({ recipeId: id, day, slot: slot.default('abend'), portions: portions.default(2), addToList: z.boolean().default(true) }),
+    destructive: true,
     run: ({ recipeId, day, slot, portions, addToList }, ctx) => {
       const recipe = getRecipe(ctx, recipeId)
-      const entry = planEntry(rows<PlanEntry>(ctx.db, ctx.userId, 'plan'), recipeId, day, slot, portions)
+      const plan = rows<PlanEntry>(ctx.db, ctx.userId, 'plan')
+      const old = plan.find((p) => p.day === day && p.slot === slot)
+      const entry = planEntry(plan, recipeId, day, slot, portions)
       put(ctx.db, ctx.userId, 'plan', [entry])
       const added = addToList ? planOntoList(ctx, [entry], new Map([[recipe.id, recipe]]), foodMap(ctx.db, ctx.userId)) : []
-      return { entry: { ...entry, recipe: recipe.name }, addedToList: added }
+      const replaced = old ? { ...old, recipe: row<Recipe>(ctx.db, ctx.userId, 'recipe', old.recipeId)?.name ?? null } : null
+      return { entry: { ...entry, recipe: recipe.name }, replaced, addedToList: added }
     },
   }),
   tool({
