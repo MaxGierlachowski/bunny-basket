@@ -23,6 +23,9 @@ export function aiTarget(ai: Pick<AiSettings, 'provider' | 'model' | 'baseUrl'>)
 }
 export const DEFAULT_TRANSCRIBE_MODEL = 'gpt-transcribe'
 
+/** Speech to text needs OpenAI or an own OpenAI compatible address. */
+export const canTranscribe = (ai: Pick<AiSettings, 'provider' | 'baseUrl'>) => (ai.provider ?? 'openai') === 'openai' || !!ai.baseUrl
+
 export type ChatMessage = { role: 'user' | 'assistant'; content: string }
 
 /** Things Buddy suggests. Nothing changes until the person taps the button on the widget. */

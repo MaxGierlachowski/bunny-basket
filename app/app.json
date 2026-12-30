@@ -63,7 +63,7 @@
         "expo-camera",
         {
           "cameraPermission": "Bunny Basket nutzt die Kamera, um Barcodes zu scannen und Fotos von Essen zu schätzen.",
-          "microphonePermission": false,
+          "microphonePermission": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": true
         }
@@ -73,7 +73,7 @@
         {
           "photosPermission": "Bunny Basket liest ein Foto aus deiner Galerie, wenn du ein Gericht schätzen lassen willst.",
           "cameraPermission": "Bunny Basket nutzt die Kamera für Fotos von Essen.",
-          "microphonePermission": false
+          "microphonePermission": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst."
         }
       ],
       [

@@ -1,26 +1,38 @@
-import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from 'expo-audio'
 import { router } from 'expo-router'
-import { Mic, Send, Square } from 'lucide-react-native'
+import { MicOff, Mic, Send, Square } from 'lucide-react-native'
 import { useRef, useState } from 'react'
-import { ActivityIndicator, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
+import { ActivityIndicator, Linking, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { create } from 'zustand'
-import type { BuddyResponse, BuddyWidget, ChatMessage } from '@shared/buddy.ts'
+import { canTranscribe, type BuddyResponse, type BuddyWidget, type ChatMessage } from '@shared/buddy.ts'
 import { Bunny } from '@/components/Bunny'
 import { Markdown } from '@/components/Markdown'
 import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
 import { NoKey } from '@/components/NoKey'
-import { Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
+import { Button, Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
 import { track } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { today } from '@/lib/days'
 import { fileBase64 } from '@/lib/media'
 import { syncNow } from '@/lib/sync'
+import { useVoiceInput } from '@/lib/voice'
 import { useThemeColors } from '@/theme/colors'
 import { aiSettings, useSettings } from '@/store/settings'
 import { lang, t } from '@/lib/i18n'
 
 type Turn = ChatMessage & { widgets?: BuddyWidget[] }
+
+/** Speech to text on the server with the person's own key. */
+async function transcribe(uri: string) {
+  const ai = await aiSettings()
+  if (!ai) throw new Error('no key')
+  const audio = await fileBase64(uri)
+  const { text } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { ai, audio, mime: 'audio/m4a', lang }, timeoutMs: 60_000 })
+  return text
+}
+
+/** 0:07 */
+const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
 /** The conversation lives as long as the app is open. */
 const useChat = create<{ turns: Turn[] }>(() => ({ turns: [] }))
@@ -28,17 +40,17 @@ const useChat = create<{ turns: Turn[] }>(() => ({ turns: [] }))
 const IDEAS = [t('Was koche ich heute?'), t('Plan mir die Woche'), t('Ich hatte ein Käsebrot'), t('Was fehlt mir noch an Eiweiß?')]
 
 export default function Buddy() {
-  const connected = useSettings((s) => s.ai.connected)
+  const ai = useSettings((s) => s.ai)
   const turns = useChat((s) => s.turns)
   const c = useThemeColors()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState<'denkt' | 'hört' | null>(null)
-  const [recording, setRecording] = useState(false)
-  const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY)
+  const [busy, setBusy] = useState(false)
   const scroll = useRef<ScrollViewInstance>(null)
+  const voice = useVoiceInput({ canTranscribe: canTranscribe(ai), transcribe, onText: (heard) => send(heard) })
+  const recording = voice.phase === 'recording'
 
-  if (!connected) return <NoKey what="Buddy" />
+  if (!ai.connected) return <NoKey what="Buddy" />
 
   const send = async (message: string) => {
     const content = message.trim()
@@ -47,7 +59,7 @@ export default function Buddy() {
     setText('')
     const history: Turn[] = [...useChat.getState().turns, { role: 'user', content }]
     useChat.setState({ turns: history })
-    setBusy('denkt')
+    setBusy(true)
     track('buddy_message_sent')
     try {
       await syncNow() // Buddy reads recipes, plan and list on the server.
@@ -57,32 +69,7 @@ export default function Buddy() {
     } catch (e) {
       useChat.setState({ turns: [...history, { role: 'assistant', content: errorText(e) }] })
     }
-    setBusy(null)
-  }
-
-  const toggleVoice = async () => {
-    if (recording) {
-      setRecording(false)
-      await recorder.stop()
-      const ai = await aiSettings()
-      if (!recorder.uri || !ai) return
-      setBusy('hört')
-      try {
-        const audio = await fileBase64(recorder.uri)
-        const { text: heard } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { ai, audio, mime: 'audio/m4a', lang }, timeoutMs: 60_000 })
-        setBusy(null)
-        send(heard)
-      } catch (e) {
-        setBusy(null)
-        setText(errorText(e))
-      }
-      return
-    }
-    if (!(await requestRecordingPermissionsAsync()).granted) return
-    await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true })
-    await recorder.prepareToRecordAsync()
-    recorder.record()
-    setRecording(true)
+    setBusy(false)
   }
 
   return (
@@ -115,24 +102,42 @@ export default function Buddy() {
             ))}
           </View>
         ))}
-        {busy ? (
+        {busy || voice.phase === 'transcribing' ? (
           <View className="flex-row items-center gap-2">
             <ActivityIndicator color={c.primary} />
-            <Text className="text-[15px] text-ink-2">Buddy {busy} …</Text>
+            <Text className="text-[15px] text-ink-2">{busy ? t('Buddy denkt …') : t('Buddy hört …')}</Text>
+          </View>
+        ) : null}
+        {voice.problem ? (
+          <View accessibilityRole="alert" className="max-w-[90%] flex-row gap-3 self-start rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3">
+            <MicOff size={20} color={c.danger} />
+            <View className="flex-1 gap-2">
+              <Text className="text-[15px] leading-[21px] text-ink">{voice.problem.message}</Text>
+              {voice.problem.settings ? <Button small variant="soft" label={t('Einstellungen öffnen')} onPress={() => void Linking.openSettings()} className="self-start" /> : null}
+            </View>
           </View>
         ) : null}
       </ScrollView>
       <View className="flex-row items-end gap-2 border-t border-line bg-surface px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
-        <TextInput
-          value={text}
-          onChangeText={setText}
-          placeholder={recording ? t('Ich höre zu …') : t('Frag Buddy …')}
-          placeholderTextColor={c.ink3}
-          multiline
-          className="max-h-32 min-h-[44px] flex-1 rounded-[22px] bg-surface-2 px-4 py-3 text-[16px] text-ink"
-        />
+        {recording ? (
+          <View accessibilityLiveRegion="polite" className="min-h-[44px] flex-1 flex-row items-center gap-2 rounded-[22px] bg-surface-2 px-4">
+            <View className="size-2.5 rounded-full bg-danger" />
+            <Text className="flex-1 text-[16px] text-ink">{t('Ich höre zu …')}</Text>
+            <Text className="text-[16px] tabular-nums text-ink-2">{clock(voice.seconds)}</Text>
+          </View>
+        ) : (
+          <TextInput
+            value={text}
+            onChangeText={setText}
+            placeholder={t('Frag Buddy …')}
+            placeholderTextColor={c.ink3}
+            multiline
+            className="max-h-32 min-h-[44px] flex-1 rounded-[22px] bg-surface-2 px-4 py-3 text-[16px] text-ink"
+          />
+        )}
         <Pressable
-          onPress={text.trim() ? () => send(text) : toggleVoice}
+          onPress={text.trim() ? () => send(text) : voice.toggle}
+          disabled={voice.phase === 'transcribing'}
           accessibilityLabel={text.trim() ? t('Senden') : recording ? t('Aufnahme beenden') : t('Sprechen')}
           className="size-11 items-center justify-center rounded-full active:opacity-70"
           style={{ backgroundColor: recording ? c.danger : c.primary }}
