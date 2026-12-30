@@ -24,12 +24,19 @@ export function useVoiceInput({ canTranscribe, transcribe, onText }: Options) {
   const { durationMillis } = useAudioRecorderState(recorder, 250)
   const [phase, setPhase] = useState<VoicePhase>('idle')
   const [problem, setProblem] = useState<VoiceProblem | null>(null)
-  const recording = useRef(false)
+  /** The tap in progress, from the permission request until the text is sent. Leaving the screen clears it, so steps
+   * still pending afterwards neither record nor send. The permission dialog does not blur the screen. */
+  const attempt = useRef<{ recording: boolean } | null>(null)
 
   const stopRecorder = async () => {
-    recording.current = false
     await recorder.stop().catch(() => undefined)
     await setAudioModeAsync({ allowsRecording: false }).catch(() => undefined)
+  }
+
+  const end = (next: VoiceProblem | null = null) => {
+    attempt.current = null
+    setPhase('idle')
+    setProblem(next)
   }
 
   // Leaving the screen ends the recording and frees the microphone, nothing is sent. On unmount expo-audio
@@ -37,7 +44,8 @@ export function useVoiceInput({ canTranscribe, transcribe, onText }: Options) {
   useFocusEffect(
     useCallback(
       () => () => {
-        if (!recording.current) return
+        if (!attempt.current) return
+        attempt.current = null
         void stopRecorder()
         setPhase('idle')
       },
@@ -47,10 +55,14 @@ export function useVoiceInput({ canTranscribe, transcribe, onText }: Options) {
   )
 
   const start = async () => {
-    if (!canTranscribe) return setProblem({ message: t('Spracheingabe geht nur mit einem OpenAI Schlüssel oder einer eigenen Adresse. Schreib Buddy einfach.') })
+    const me = { recording: false }
+    attempt.current = me
+    setProblem(null)
+    if (!canTranscribe) return end({ message: t('Spracheingabe geht nur mit einem OpenAI Schlüssel oder einer eigenen Adresse. Schreib Buddy einfach.') })
     const permission = await requestRecordingPermissionsAsync().catch(() => null)
+    if (attempt.current !== me) return
     if (!permission?.granted) {
-      return setProblem(
+      return end(
         permission && !permission.canAskAgain
           ? { message: t('Das Mikrofon ist für Bunny Basket gesperrt. Du kannst es in den Einstellungen erlauben.'), settings: true }
           : { message: t('Ohne Mikrofon kann Buddy dich nicht hören. Tipp nochmal und erlaube den Zugriff.') },
@@ -59,39 +71,40 @@ export function useVoiceInput({ canTranscribe, transcribe, onText }: Options) {
     try {
       await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: true })
       await recorder.prepareToRecordAsync()
+      if (attempt.current !== me) return void (await stopRecorder())
       recorder.record()
-      recording.current = true
+      me.recording = true
       setPhase('recording')
     } catch {
       await stopRecorder()
-      setProblem({ message: t('Die Aufnahme konnte nicht starten. Vielleicht nutzt gerade eine andere App das Mikrofon.') })
+      if (attempt.current === me) end({ message: t('Die Aufnahme konnte nicht starten. Vielleicht nutzt gerade eine andere App das Mikrofon.') })
     }
   }
 
-  const finish = async () => {
+  const finish = async (me: { recording: boolean }) => {
+    me.recording = false
     const { durationMillis: length } = recorder.getStatus()
     await stopRecorder()
     const uri = recorder.uri
-    if (!uri || length < MIN_MILLIS) {
-      setPhase('idle')
-      return setProblem({ message: t('Ich habe nichts gehört. Tipp aufs Mikrofon, sprich und tipp dann zum Senden nochmal.') })
-    }
+    if (attempt.current !== me) return
+    if (!uri || length < MIN_MILLIS) return end({ message: t('Ich habe nichts gehört. Tipp aufs Mikrofon, sprich und tipp dann zum Senden nochmal.') })
     setPhase('transcribing')
     try {
       const text = (await transcribe(uri)).trim()
-      setPhase('idle')
-      if (!text) return setProblem({ message: t('Ich habe nichts verstanden. Sprich etwas lauter oder näher am Handy.') })
+      if (attempt.current !== me) return
+      if (!text) return end({ message: t('Ich habe nichts verstanden. Sprich etwas lauter oder näher am Handy.') })
+      end()
       onText(text)
     } catch (e) {
-      setPhase('idle')
-      setProblem({ message: `${t('Ich konnte die Aufnahme nicht in Text umwandeln.')} ${errorText(e)}` })
+      if (attempt.current === me) end({ message: `${t('Ich konnte die Aufnahme nicht in Text umwandeln.')} ${errorText(e)}` })
     }
   }
 
+  /** While starting or transcribing a tap does nothing. */
   const toggle = () => {
-    if (phase === 'transcribing') return
-    setProblem(null)
-    return phase === 'recording' ? finish() : start()
+    const current = attempt.current
+    if (!current) return start()
+    if (current.recording) return finish(current)
   }
 
   return { phase, seconds: Math.floor(durationMillis / 1000), problem, dismiss: () => setProblem(null), toggle }

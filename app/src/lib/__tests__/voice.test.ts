@@ -118,3 +118,63 @@ test('leaving the screen stops the recording without sending it', async () => {
   expect(mockAudio.mode).toHaveBeenLastCalledWith({ allowsRecording: false })
   expect(transcribe).not.toHaveBeenCalled()
 })
+
+/** A promise the test settles by hand, to act while a step is still running. */
+const deferred = <T>() => {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => (resolve = r))
+  return { promise, resolve }
+}
+
+test('leaving while the recorder is being prepared never records and frees the microphone', async () => {
+  const prepare = deferred<undefined>()
+  mockAudio.prepare.mockReturnValueOnce(prepare.promise)
+  const { result, unmount } = await setup()
+  let pending: Promise<void> | undefined
+  await act(async () => {
+    pending = result.current.toggle()
+  })
+  await act(() => unmount())
+  await act(async () => {
+    prepare.resolve(undefined)
+    await pending
+  })
+  expect(mockAudio.record).not.toHaveBeenCalled()
+  expect(mockAudio.stop).toHaveBeenCalled()
+  expect(mockAudio.mode).toHaveBeenLastCalledWith({ allowsRecording: false })
+})
+
+test('a double tap starts one recording', async () => {
+  const prepare = deferred<undefined>()
+  mockAudio.prepare.mockReturnValueOnce(prepare.promise)
+  const { result } = await setup()
+  let first: Promise<void> | undefined
+  await act(async () => {
+    first = result.current.toggle()
+    void result.current.toggle()
+  })
+  await act(async () => {
+    prepare.resolve(undefined)
+    await first
+  })
+  expect(mockAudio.prepare).toHaveBeenCalledTimes(1)
+  expect(mockAudio.record).toHaveBeenCalledTimes(1)
+  expect(result.current.phase).toBe('recording')
+})
+
+test('leaving during the transcription sends nothing', async () => {
+  const heard = deferred<string>()
+  const { result, unmount, onText } = await setup(true, jest.fn(() => heard.promise))
+  await act(() => result.current.toggle())
+  let pending: Promise<void> | undefined
+  await act(async () => {
+    pending = result.current.toggle()
+  })
+  expect(result.current.phase).toBe('transcribing')
+  await act(() => unmount())
+  await act(async () => {
+    heard.resolve('Was koche ich heute?')
+    await pending
+  })
+  expect(onText).not.toHaveBeenCalled()
+})
