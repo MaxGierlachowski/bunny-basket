@@ -25,16 +25,25 @@ export function row<T>(db: Db, userId: string, kind: Kind, id: string) {
   return found ? (JSON.parse(found.data) as T) : undefined
 }
 
+/**
+ * Time for a server write to a record. It must win over the stored record it was based on, also when a phone
+ * with a clock ahead wrote that one (sync keeps the newer updatedAt), so it is at least 1 ms after it.
+ */
+export function stampFor(db: Db, userId: string, kind: Kind, id: string) {
+  const stored = db.prepare('SELECT updated_at FROM records WHERE scope = ? AND kind = ? AND id = ?').get(scopeOf(db, userId, kind), kind, id) as { updated_at: string } | undefined
+  const time = now()
+  const after = stored ? Date.parse(stored.updated_at) + 1 : 0
+  return after > Date.parse(time) ? new Date(after).toISOString() : time
+}
+
 /** Writes whole records (the app also always writes the whole record). */
 export function put(db: Db, userId: string, kind: Kind, values: { id: string }[]) {
-  const updatedAt = now()
-  applyChanges(db, userId, values.map((data) => ({ kind, id: data.id, updatedAt, data })))
+  applyChanges(db, userId, values.map((data) => ({ kind, id: data.id, updatedAt: stampFor(db, userId, kind, data.id), data })))
 }
 
 /** Deletes records the way the app does: a deleted marker that syncs. */
 export function remove(db: Db, userId: string, kind: Kind, ids: string[]) {
-  const updatedAt = now()
-  applyChanges(db, userId, ids.map((id) => ({ kind, id, updatedAt, deleted: true, data: null })))
+  applyChanges(db, userId, ids.map((id) => ({ kind, id, updatedAt: stampFor(db, userId, kind, id), deleted: true, data: null })))
 }
 
 const BASE_FOODS = [...LEGACY_FOODS, ...BLS_FOODS]

@@ -4,7 +4,7 @@ import { bestFood, simplify } from '../../shared/foods.ts'
 import type { ListItem } from '../../shared/types.ts'
 import type { Db } from './db.ts'
 import { applyChanges, ensureUser } from './households.ts'
-import { now } from './records.ts'
+import { now, stampFor } from './records.ts'
 
 /**
  * Personal tokens, one per user and kind, only the hash is stored.
@@ -78,12 +78,13 @@ export function readList(db: Db, userId: string): ApiItem[] {
 export function writeList(db: Db, userId: string, changes: ItemChange[]) {
   // Open items first, so a name that is both open and ticked off finds the open one
   const items = readOrder(listRows(db, userId).map((r) => r.item))
-  const updatedAt = now()
   const records = changes.flatMap((change) => {
     const key = change.name ? simplify(change.name) : null
     const found = items.find((i) => i.id === change.id) ?? items.find((i) => key && simplify(i.name) === key)
     if (!found && (change.deleted || !change.name)) return []
-    const item: ListItem = found ? { ...found } : { id: slug(change.name!), name: change.name!.trim(), department: bestFood(change.name!)?.department ?? 'sonstiges', done: false, addedBy: userId }
+    const id = found?.id ?? slug(change.name!)
+    const updatedAt = stampFor(db, userId, 'list', id)
+    const item: ListItem = found ? { ...found } : { id, name: change.name!.trim(), department: bestFood(change.name!)?.department ?? 'sonstiges', done: false, addedBy: userId }
     if (found && change.name) item.name = change.name.trim()
     if (change.note !== undefined) item.note = change.note || undefined
     if (change.done !== undefined) {
