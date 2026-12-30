@@ -37,7 +37,7 @@ export default function McpSettings() {
 
       <Text className="px-1 pt-2 text-[13px] font-semibold text-ink-2">{t('ODER MIT TOKEN')}</Text>
       <Text className="px-1 text-[13px] text-ink-2">
-        {t('Für Agenten ohne Anmeldung, zum Beispiel Claude Code. Der Token gilt nur für MCP, nicht für die API.')}
+        {t('Für Agenten ohne Anmeldung. Der Token gilt nur für MCP, nicht für die API.')}
       </Text>
       <TokenSection
         path="/api/mcp-token"

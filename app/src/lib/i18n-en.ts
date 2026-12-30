@@ -171,7 +171,7 @@ export const EN: Record<string, string> = {
   "Fotos gehen an das Modell von Buddy. Es muss Bilder verstehen (zum Beispiel gpt-5-mini oder Gemini).": "Photos go to Buddy's model. It has to understand images (for example gpt-5-mini or Gemini).",
   "Frag Buddy …": "Ask Buddy …",
   "Frühstück": "Breakfast",
-  "Für Agenten ohne Anmeldung, zum Beispiel Claude Code. Der Token gilt nur für MCP, nicht für die API.": "For agents without sign-in, for example Claude Code. The token only works for MCP, not for the API.",
+  "Für Agenten ohne Anmeldung. Der Token gilt nur für MCP, nicht für die API.": "For agents without sign-in. The token only works for MCP, not for the API.",
   "Für dich geloggt · Rückgängig": "Logged for you · Undo",
   "Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.": "No key is saved for photos yet. Add it under Buddy and AI.",
   "Für mich loggen": "Log for me",

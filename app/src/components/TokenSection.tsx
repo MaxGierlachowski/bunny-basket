@@ -62,9 +62,13 @@ export function TokenSection(props: {
         text: t('Ausschalten'),
         style: 'destructive',
         onPress: async () => {
-          await api(path, { method: 'DELETE' }).catch((e) => onMessage(errorText(e)))
-          setInfo(null)
-          setFresh(null)
+          try {
+            await api(path, { method: 'DELETE' })
+            setInfo(null)
+            setFresh(null)
+          } catch (e) {
+            onMessage(errorText(e))
+          }
         },
       },
     ])

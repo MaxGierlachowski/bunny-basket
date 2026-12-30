@@ -39,7 +39,8 @@ R = nur lesen, ! = löscht oder überschreibt etwas.
 | | `discover_chefkoch_recipes`, `import_chefkoch_recipe` | Chefkoch entdecken (R) und übernehmen |
 | | `set_recipe_image`, `remove_recipe_image` | Bild aus https Link oder Base64 setzen, entfernen, ! |
 | Wochenplan | `get_week_plan` | Woche mit Kalorien pro Portion, R |
-| | `plan_recipe`, `update_plan_entry` | Einplanen (setzt die Zutaten wie die App auf die Liste), verschieben |
+| | `plan_recipe` | Einplanen, setzt die Zutaten wie die App auf die Liste. Ersetzt, was in dieser Mahlzeit geplant war, und gibt es als `replaced` zurück, ! |
+| | `update_plan_entry` | Ändern oder verschieben (auf eine belegte Mahlzeit wird abgelehnt) |
 | | `remove_plan_entry` | Entfernen, ! |
 | | `add_plan_to_list` | Zutaten der Woche auf die Liste |
 | Einkaufsliste | `get_shopping_list` | Nach Laufweg sortiert, R |
@@ -77,7 +78,7 @@ Noch nicht verfügbar, weil diese Einstellungen bisher nur auf dem Gerät liegen
 
 ## Rezeptbilder
 
-`set_recipe_image` nimmt einen öffentlichen https Link oder Base64. Erlaubt sind JPEG, PNG und WebP bis 4 MB, geprüft an den echten Bytes. Links werden bei jeder Weiterleitung gegen private Adressen geprüft. Bei JPEG werden Metadaten (EXIF, Ort) entfernt.
+`set_recipe_image` nimmt einen öffentlichen https Link oder Base64. Erlaubt sind JPEG, PNG und WebP bis 4 MB, geprüft an den echten Bytes. Pro Haushalt höchstens 200 MB Bilder zusammen; das aktuelle Bild eines Rezepts zählt beim Ersetzen nicht mit. Links werden bei jeder Weiterleitung gegen private Adressen geprüft. Bei JPEG werden Metadaten (EXIF, Ort) entfernt.
 
 Die Bilder liegen in der Datenbank unter `DATA_DIR` und sind unter `/images/<32 zufällige Zeichen>.<endung>` ohne Anmeldung abrufbar, damit die App sie wie andere Rezeptbilder laden kann. Wer den Link nicht kennt, findet sie nicht. Sie werden gelöscht, wenn das Bild ersetzt oder das Rezept gelöscht wird oder das letzte Mitglied den Haushalt löscht.
 
