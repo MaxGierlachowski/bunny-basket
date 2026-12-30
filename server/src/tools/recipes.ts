@@ -185,7 +185,13 @@ export const recipeTools = [
         if (error instanceof ImageError || error instanceof BlockedAddress) throw new ToolError(`${error.message}.`)
         throw new ToolError('The image could not be loaded. Check the address or send the image as base64 data.')
       })
-      const updated = { ...recipe, image: saveImage(ctx.db, householdOf(ctx), id, image, ctx.publicUrl) }
+      let stored: string
+      try {
+        stored = saveImage(ctx.db, householdOf(ctx), id, image, ctx.publicUrl)
+      } catch (error) {
+        throw error instanceof ImageError ? new ToolError(`${error.message}.`) : error
+      }
+      const updated = { ...recipe, image: stored }
       put(ctx.db, ctx.userId, 'recipe', [updated])
       return { id, image: updated.image }
     },

@@ -60,6 +60,7 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       recipe_id TEXT NOT NULL,
       type TEXT NOT NULL,
       data BLOB NOT NULL,
+      size INTEGER NOT NULL,
       created_at TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS images_recipe ON images (household_id, recipe_id);

@@ -10,6 +10,8 @@ import { fetchPublic, readLimited, type Net } from './net.ts'
  */
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024
+/** All stored pictures of one household together, so one account cannot fill the disk. */
+export const HOUSEHOLD_IMAGE_BYTES = 200 * 1024 * 1024
 export const IMAGE_TYPES = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' } as const
 export type ImageType = keyof typeof IMAGE_TYPES
 export const IMAGE_NAME = /^([A-Za-z0-9_-]{32})\.(jpg|png|webp)$/
@@ -66,8 +68,13 @@ export async function imageFromUrl(link: string, net?: Net) {
 
 /** Stores the picture for a recipe and returns its public address. */
 export function saveImage(db: Db, householdId: string, recipeId: string, image: { type: ImageType; bytes: Buffer }, publicUrl: string) {
+  // The recipe's current picture goes when the new one is set, so it does not count
+  const { used } = db.prepare('SELECT coalesce(sum(size), 0) AS used FROM images WHERE household_id = ? AND recipe_id != ?').get(householdId, recipeId) as { used: number }
+  if (used + image.bytes.length > HOUSEHOLD_IMAGE_BYTES) {
+    throw new ImageError(`The household's stored pictures are full (${HOUSEHOLD_IMAGE_BYTES / 1024 / 1024} MB together). Remove pictures from other recipes with remove_recipe_image first`)
+  }
   const id = randomBytes(24).toString('base64url')
-  db.prepare('INSERT INTO images (id, household_id, recipe_id, type, data, created_at) VALUES (?, ?, ?, ?, ?, ?)').run(id, householdId, recipeId, image.type, image.bytes, new Date().toISOString())
+  db.prepare('INSERT INTO images (id, household_id, recipe_id, type, data, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)').run(id, householdId, recipeId, image.type, image.bytes, image.bytes.length, new Date().toISOString())
   return `${publicUrl}/images/${id}.${image.type}`
 }
 
