@@ -2,7 +2,7 @@
 
 Für eigene Skripte, z.B. einen Abgleich mit Bring oder Google Keep. Den Token erzeugst du in der App unter Einstellungen → API. Er gehört zu deinem Konto und gilt für die Liste deines Haushalts. Ein neuer Token ersetzt den alten, "API ausschalten" löscht ihn.
 
-Alle Anfragen brauchen `Authorization: Bearer bb_…`.
+Alle Anfragen brauchen `Authorization: Bearer bb_…`. Für KI-Agenten gibt es [MCP](mcp.md) mit eigenem Token, der Listen-Token gilt dort nicht.
 
 ## Lesen
 

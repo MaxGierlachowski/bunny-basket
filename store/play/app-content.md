@@ -20,4 +20,7 @@
   Ab dem Build mit Nutzungsdaten zusätzlich (nur nach Zustimmung in der App, eigenes OpenPanel, `docs/analytics.md`):
   „App-Aktivität → App-Interaktionen“ und „Geräte- oder andere IDs“ (zufällige Analyse-Kennung), beide optional,
   nicht geteilt, Zweck Analysen.
+  Ab der Server-Version mit MCP (`docs/mcp.md`): „Fotos“ nicht mehr nur flüchtig, sondern gespeichert (optional;
+  Rezeptbilder, die ein verbundener KI-Agent setzt; App-Funktionen, nicht geteilt). Was ein selbst verbundener Agent liest,
+  geht auf Veranlassung der Person an dessen Anbieter und zählt bei Google nicht als Teilen.
 - Kategorie: Essen & Trinken

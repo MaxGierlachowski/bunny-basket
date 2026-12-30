@@ -5,7 +5,8 @@
   <p>
     <a href="https://maxgierlachowski.github.io/bunny-basket/">Website</a> ·
     <a href="https://github.com/MaxGierlachowski/bunny-basket/releases/latest">Android APK</a> ·
-    <a href="docs/api.md">API</a>
+    <a href="docs/api.md">API</a> ·
+    <a href="docs/mcp.md">MCP</a>
   </p>
 </div>
 
@@ -26,6 +27,7 @@
 - **Kalorien:** Barcode, Rezept oder feste Mahlzeit loggen, auf Wunsch mit Health Connect
 - **Haushalt:** Rezepte, Plan und Liste teilen, Tagebuch und Ziel bleiben privat
 - **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel
+- **KI-Agenten:** Claude und andere Agenten per [MCP](docs/mcp.md) verbinden
 
 Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski/bunny-sip).
 
@@ -38,7 +40,7 @@ Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski
 | `server/` | API mit Hono und SQLite auf Node 24 |
 | `site/` | [Website](docs/landing.md) auf GitHub Pages |
 | `store/` | Texte und Grafiken für App Store und Google Play |
-| `docs/` | [API](docs/api.md), [Laufwege](docs/laufwege.md), [Nutzungsdaten](docs/analytics.md), [Updates](docs/updates.md), Website |
+| `docs/` | [API](docs/api.md), [MCP](docs/mcp.md), [Laufwege](docs/laufwege.md), [Nutzungsdaten](docs/analytics.md), [Updates](docs/updates.md), Website |
 
 ## Entwickeln
 
@@ -76,7 +78,9 @@ Du brauchst einen Server mit Docker und eine [Logto](https://logto.io) Instanz f
    | `EXPO_PUBLIC_LOGTO_ENDPOINT` | `https://auth.example.com` |
    | `EXPO_PUBLIC_LOGTO_APP_ID` | ID der nativen App in Logto |
 
-Die Daten liegen im Volume `/data`.
+4. Für KI-Agenten (MCP) `PUBLIC_URL` setzen und in Logto eine zweite API Ressource `https://basket.example.com/mcp` mit einer Berechtigung `bunny-basket` und eine „Dynamic app“ anlegen. `MCP_RESOURCE` und `MCP_SCOPES` nur setzen, wenn sie davon abweichen ([MCP](docs/mcp.md#selbst-betreiben)).
+
+Die Daten liegen im Volume `/data`, auch die Rezeptbilder aus MCP.
 
 ## Support Chat
 
