@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
 import { isShared, type SyncRecord, type SyncResponse } from '../../shared/sync.ts'
 import type { Db } from './db.ts'
+import { sweepImages } from './images.ts'
 
 const now = () => new Date().toISOString()
 const INVITE_DAYS = 7
@@ -36,7 +37,7 @@ export function createInvite(db: Db, householdId: string) {
   return { code, expiresAt }
 }
 
-/** Removes the user from their household and deletes it when nobody is left. */
+/** Removes the user from their household and deletes it when nobody is left (its records, invites and pictures with it). */
 function leave(db: Db, userId: string) {
   const householdId = ensureUser(db, userId)
   db.prepare('DELETE FROM household_members WHERE user_id = ?').run(userId)
@@ -67,7 +68,7 @@ export function deleteUser(db: Db, userId: string) {
 
 const scopeOf = (record: SyncRecord, userId: string, householdId: string) => (isShared(record.kind) ? householdId : `u:${userId}`)
 
-/** Writes the changes, newer wins. Shared kinds go to the household, the rest stays with the user. */
+/** Writes the changes, newer wins. Shared kinds go to the household, the rest stays with the user. Returns the household id. */
 export function applyChanges(db: Db, userId: string, changes: SyncRecord[]) {
   const householdId = ensureUser(db, userId)
   const existing = db.prepare('SELECT updated_at FROM records WHERE scope = ? AND kind = ? AND id = ?')
@@ -89,6 +90,8 @@ export function applyChanges(db: Db, userId: string, changes: SyncRecord[]) {
     db.exec('ROLLBACK')
     throw error
   }
+  // A recipe that got another picture or was deleted lets go of the picture stored for it
+  sweepImages(db, householdId, changes.filter((c) => c.kind === 'recipe').map((c) => c.id))
   return householdId
 }
 

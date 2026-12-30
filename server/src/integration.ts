@@ -4,44 +4,48 @@ import { bestFood, simplify } from '../../shared/foods.ts'
 import type { ListItem } from '../../shared/types.ts'
 import type { Db } from './db.ts'
 import { applyChanges, ensureUser } from './households.ts'
+import { now } from './records.ts'
 
-/** Personal API tokens for scripts like a Bring or Google Keep sync. One per user; only the hash is stored. */
+/**
+ * Personal tokens, one per user and kind, only the hash is stored.
+ * "list" (bb_…) is for scripts like a Bring or Google Keep sync and opens /api/v1, "mcp" (bbm_…) is for AI agents and opens /mcp.
+ * Neither opens anything else.
+ */
 
-const PREFIX = 'bb_'
+export type TokenKind = 'list' | 'mcp'
+const PREFIX: Record<TokenKind, string> = { list: 'bb_', mcp: 'bbm_' }
 const hash = (token: string) => createHash('sha256').update(token).digest('hex')
-// Strictly increasing, so two API writes in the same millisecond still win over each other (sync keeps the newer updatedAt).
-let last = 0
-const now = () => new Date((last = Math.max(Date.now(), last + 1))).toISOString()
 
-export const isApiToken = (token: string) => token.startsWith(PREFIX)
+export const tokenKind = (token: string): TokenKind | null => (token.startsWith(PREFIX.mcp) ? 'mcp' : token.startsWith(PREFIX.list) ? 'list' : null)
 
 export type TokenInfo = { hint: string; createdAt: string; lastUsedAt: string | null }
 
-export function tokenInfo(db: Db, userId: string) {
-  const row = db.prepare('SELECT hint, created_at, last_used_at FROM api_tokens WHERE user_id = ?').get(userId) as
+export function tokenInfo(db: Db, userId: string, kind: TokenKind = 'list') {
+  const row = db.prepare('SELECT hint, created_at, last_used_at FROM api_tokens WHERE user_id = ? AND kind = ?').get(userId, kind) as
     | { hint: string; created_at: string; last_used_at: string | null }
     | undefined
   return row ? ({ hint: row.hint, createdAt: row.created_at, lastUsedAt: row.last_used_at } satisfies TokenInfo) : null
 }
 
-/** Creates a new token and replaces the old one. The plain token is only returned here, never again. */
-export function createToken(db: Db, userId: string) {
+/** Creates a new token and replaces the old one of that kind. The plain token is only returned here, never again. */
+export function createToken(db: Db, userId: string, kind: TokenKind = 'list') {
   ensureUser(db, userId)
-  const token = PREFIX + randomBytes(32).toString('base64url')
-  const hint = `${token.slice(0, 7)}…${token.slice(-4)}`
-  db.prepare('INSERT OR REPLACE INTO api_tokens (user_id, hash, hint, created_at) VALUES (?, ?, ?, ?)').run(userId, hash(token), hint, now())
-  return { token, ...tokenInfo(db, userId)! }
+  const token = PREFIX[kind] + randomBytes(32).toString('base64url')
+  const hint = `${token.slice(0, PREFIX[kind].length + 4)}…${token.slice(-4)}`
+  db.prepare('INSERT OR REPLACE INTO api_tokens (user_id, kind, hash, hint, created_at) VALUES (?, ?, ?, ?, ?)').run(userId, kind, hash(token), hint, now())
+  return { token, ...tokenInfo(db, userId, kind)! }
 }
 
-export function deleteToken(db: Db, userId: string) {
-  db.prepare('DELETE FROM api_tokens WHERE user_id = ?').run(userId)
+export function deleteToken(db: Db, userId: string, kind: TokenKind = 'list') {
+  db.prepare('DELETE FROM api_tokens WHERE user_id = ? AND kind = ?').run(userId, kind)
 }
 
-/** The user behind an API token, or null. */
-export function userForToken(db: Db, token: string) {
-  const row = db.prepare('SELECT user_id FROM api_tokens WHERE hash = ?').get(hash(token)) as { user_id: string } | undefined
+/** The user behind a token of this kind, or null. */
+export function userForToken(db: Db, token: string, kind: TokenKind) {
+  if (tokenKind(token) !== kind) return null
+  const row = db.prepare('SELECT user_id FROM api_tokens WHERE hash = ? AND kind = ?').get(hash(token), kind) as { user_id: string } | undefined
   if (!row) return null
-  db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE user_id = ?').run(now(), row.user_id)
+  db.prepare('UPDATE api_tokens SET last_used_at = ? WHERE user_id = ? AND kind = ?').run(now(), row.user_id, kind)
   return row.user_id
 }
 

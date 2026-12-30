@@ -1,14 +1,6 @@
-import { lookup } from 'node:dns/promises'
 import { itemFromLine, type ImportedRecipe } from '../../shared/ingredients.ts'
 import { chefkochId, chefkochRecipe } from './chefkoch.ts'
-import { isPrivateAddress } from '@mxgi/app-kit/server'
-
-/** Only public https addresses: the server must not be a door into our own network. */
-async function assertPublic(url: URL) {
-  if (url.protocol !== 'https:') throw new Error('Only https links')
-  const addresses = await lookup(url.hostname, { all: true })
-  if (addresses.some((a) => isPrivateAddress(a.address))) throw new Error('Address not allowed')
-}
+import { fetchPublic, readLimited, type Net } from './net.ts'
 
 const text = (value: unknown) =>
   String(value ?? '')
@@ -69,21 +61,11 @@ export function parseRecipeHtml(html: string, source: string): ImportedRecipe | 
   return null
 }
 
-export async function importRecipe(link: string): Promise<ImportedRecipe | null> {
+export async function importRecipe(link: string, net?: Net): Promise<ImportedRecipe | null> {
   const chefkoch = chefkochId(link)
   if (chefkoch) return chefkochRecipe(chefkoch)
-  let url = new URL(link)
-  // Follow redirects by hand, so every hop gets the same address check.
-  for (let hop = 0; hop < 4; hop++) {
-    await assertPublic(url)
-    const res = await fetch(url, { redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 bunny-basket/1.0', Accept: 'text/html' }, signal: AbortSignal.timeout(10_000) })
-    const next = res.headers.get('location')
-    if (res.status >= 300 && res.status < 400 && next) {
-      url = new URL(next, url)
-      continue
-    }
-    if (!res.ok) return null
-    return parseRecipeHtml((await res.text()).slice(0, 3_000_000), url.toString())
-  }
-  return null
+  const { res, url } = await fetchPublic(link, { 'User-Agent': 'Mozilla/5.0 bunny-basket/1.0', Accept: 'text/html' }, net)
+  if (!res.ok) return null
+  const html = await readLimited(res, 10_000_000)
+  return html ? parseRecipeHtml(html.toString('utf8').slice(0, 3_000_000), url.toString()) : null
 }
