@@ -26,7 +26,7 @@
 - **Einkaufsliste:** sortiert nach dem Laufweg österreichischer Supermärkte, lernt die eigene Filiale beim Abhaken
 - **Kalorien:** Barcode, Rezept oder feste Mahlzeit loggen, auf Wunsch mit Health Connect
 - **Haushalt:** Rezepte, Plan und Liste teilen, Tagebuch und Ziel bleiben privat
-- **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel, verschlüsselt im Konto gespeichert. Ein Chat, der sich alles merkt, auf allen Geräten gleich, mit Websuche über den eigenen Anbieter (OpenAI, Anthropic, Google), Rückgängig und Bestätigung vor dem Löschen
+- **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel, verschlüsselt im Konto gespeichert. Ein Chat, der sich alles merkt, auf allen Geräten gleich, mit Websuche über den eigenen Anbieter (OpenAI, Anthropic; Google nicht, weil Google verlangt, Suchergebnisse unverändert mit seinen Suchvorschlägen zu zeigen), Rückgängig und Bestätigung vor dem Löschen
 - **Einstellungen im Konto:** Darstellung, Erinnerungen und KI kommen auf einem neuen Handy mit
 - **KI-Agenten:** Claude und andere Agenten per [MCP](docs/mcp.md) verbinden
 
