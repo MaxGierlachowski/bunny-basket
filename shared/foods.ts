@@ -85,6 +85,7 @@ const SYNONYMS: Record<string, string> = {
   moehre: 'karotte moehre', moehren: 'karotte moehre', pfeffer: 'pfeffer schwarz', oel: 'rapsoel', sahne: 'schlagsahne', creme: 'sauerrahm', haehnchenbrust: 'haehnchen brustfilet',
   pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnuesse: 'walnuss', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel', haselnuesse: 'haselnuss',
   brokkoli: 'broccoli', blattspinat: 'spinat', dose: 'konserve', dosen: 'konserve', 'weisse bohnen': 'gartenbohne',
+  weisskraut: 'weisskohl', rotkraut: 'rotkohl', raeucherlachs: 'lachs geraeuchert', petersilie: 'petersilienblatt',
 }
 
 /** Name of the food shown in lists: "Kaffee (Getränk) mit Milch" stays, but "Feta mind. 45 % Fett i. Tr." becomes "Feta". */
@@ -105,6 +106,16 @@ const stemOf = (word: string) => (word.length > 4 ? word.replace(/(innen|chen|en
 
 /** A name word fits a search stem when it starts with it or, for longer stems, has it inside ("Gemüsepaprika"). */
 const fitsWord = (nameWord: string, stem: string) => nameWord.startsWith(stem) || (stem.length > 4 && nameWord.includes(stem))
+
+/**
+ * The name word is the word itself or, from four letters on, ends with it as a compound: "Backhefe" is a Hefe,
+ * "Speisezwiebel" a Zwiebel, but "Roggenmischbrot" is no "rot".
+ */
+function isWord(nameWord: string, word: string) {
+  const stem = stemOf(word)
+  if (nameWord === word || stemOf(nameWord) === stem) return true
+  return (word.length > 3 && nameWord.endsWith(word)) || (stem.length > 3 && stemOf(nameWord).endsWith(stem))
+}
 
 /** The words of a search, once as typed and once with the BLS words for Austrian and everyday names ("weiße Bohnen" too). */
 function variantsOf(query: string) {
@@ -127,8 +138,8 @@ export function scoreFood(food: Food, words: string[]) {
     const stem = stemOf(word)
     const at = nameWords.findIndex((w) => w.startsWith(stem))
     if (at < 0) {
-      // Inside a compound word ("Gemüsepaprika"): still a match, but a weaker one.
-      if (nameWords.some((w) => fitsWord(w, stem))) score += 12
+      // Inside a compound word ("Gemüsepaprika", "Backhefe"): still a match, but a weaker one.
+      if (nameWords.some((w) => fitsWord(w, stem) || isWord(w, word))) score += 12
       else return 0
       continue
     }
@@ -166,7 +177,12 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
 const PREPARED = /\b(gekocht|gegart|gebraten|gegrillt|geduenstet|gebacken|geroestet|dose|dosen|konserve|abgetropft|eingelegt|in oel)/
 
 /** Words that describe a food without changing what it is. Only these may go when nothing fits the whole ingredient. */
-const KEEPS_FOOD = /^(frisch|gehackt|gewuerfelt|fein|grob|gross|mittelgross|klein|reif|bio|festkochend|mehlig|vorwiegend|stueckig|geschaelt|gewaschen|geputzt|ganz|halbiert|geviertelt|gerieben|gepresst|geschnitten|weich|zimmerwarm|kalt|type|groesse|ohne|haut|knochen|schale|aus|der|die|das|dem|den|\d+|[sml]|xl)(e|er|es|en|em)?$/
+const KEEPS_FOOD = new RegExp(`^(${[
+  'frisch', 'fein', 'grob', 'gross', 'mittelgross', 'klein', 'reif', 'bio', 'festkochend', 'mehlig', 'vorwiegend', 'ganz', 'weich', 'fluessig', 'zimmerwarm', 'kalt',
+  'gehackt', 'gewuerfelt', 'stueckig', 'geschaelt', 'gewaschen', 'geputzt', 'halbiert', 'geviertelt', 'gerieben', 'gepresst', 'geschnitten', 'geraspelt',
+  'gehobelt', 'gestiftelt', 'zerkleinert', 'zerdrueckt', 'pueriert', 'zerlassen', 'geschmolzen', 'entkernt', 'abgezupft', 'gezupft',
+  'in', 'scheibe', 'wuerfel', 'streifen', 'ring', 'stueck', 'spalte', 'type', 'groesse', 'ohne', 'haut', 'knochen', 'schale', 'aus', 'der', 'die', 'das', 'dem', 'den',
+].join('|')}|\\d+|[sml]|xl)(e|er|es|en|em|n)?$`)
 
 /**
  * A colour may go too, but only for fruit and vegetables (BLS F, G, K), where it names a variety ("rote Zwiebel"), and
@@ -184,8 +200,6 @@ function isUnprepared(food: Food, prepared: boolean) {
   if (food.source !== 'bls') return true
   return !isDish(food) && (prepared || (food.id[9] === '0' && !isCanned(food)))
 }
-
-const isWord = (nameWord: string, word: string) => nameWord.endsWith(stemOf(word)) || stemOf(nameWord).endsWith(stemOf(word))
 
 /**
  * The food itself, not one made of it: every word is a whole word of the name or the end of a compound ("Zwiebel" is a
@@ -244,8 +258,12 @@ export function bestFood(name: string, own: Iterable<Food> = []) {
     if (food) return food
   }
 
-  // A dish or product the ingredient names ("Linsensuppe", "Pesto"), but no can it did not ask for
-  return found[0] && (prepared || !isCanned(found[0])) ? found[0] : undefined
+  // A dish or product the ingredient names ("Linsensuppe", "Pesto"): its noun starts the name, not just in passing
+  // ("zerlassene Butter" is no "Rosenkohl mit zerlassener Butter"), and no can it did not ask for
+  const named = found[0]
+  const noun = variantsOf(last).flat()
+  const starts = named && nameWordsOf(named).slice(0, 2).some((w) => noun.some((word) => w.startsWith(stemOf(word))))
+  return starts && (prepared || !isCanned(named)) ? named : undefined
 }
 
 /** Typical weight of one piece, for recipes that say "2 Zwiebeln". */

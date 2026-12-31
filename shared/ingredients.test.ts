@@ -106,7 +106,7 @@ test('words that change a food are never dropped: rather no food than a wrong on
     ['grüner Tee', undefined],
     ['schwarzer Tee', undefined],
     ['geriebener Käse', undefined],
-    ['getrocknete Pilze', undefined],
+    ['getrocknete Pilze', 'bls:K718400'], // Steinpilz getrocknet, 270 kcal
     ['schwarze Bohnen', undefined],
     ['gemahlener Ingwer', undefined],
     ['vegane Butter', undefined],
@@ -152,7 +152,7 @@ test('words that change a food are never dropped: rather no food than a wrong on
     ['mittelgroße Karotten', 'bls:G620100'],
     ['reife Bananen', 'bls:F503100'],
     ['reife Avocado', 'bls:F502100'],
-    ['frische Petersilie', undefined],
+    ['frische Petersilie', 'bls:G250100'],
     ['frischer Ingwer', 'bls:R211200'],
     ['fein gehackte Zwiebeln', 'bls:G480100'],
     ['gewürfelte Tomaten', 'bls:G561100'],
@@ -171,7 +171,48 @@ test('words that change a food are never dropped: rather no food than a wrong on
     ['Räucherlachs', 'bls:T410600'],
     ['Hühnerschenkel', undefined],
     ['gelbe Linsen', undefined], // the BLS only has red lentils
-    ['Mais aus der Dose', undefined], // no grain maize for canned sweetcorn
+  ]
+  for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
+})
+
+test('a dish only when the ingredient names it, preparation words before and after the noun', () => {
+  const cases: [string, string | undefined][] = [
+    ['zerlassene Butter', 'bls:Q6A4000'], // not "Rosenkohl gedünstet, mit zerlassener Butter"
+    ['geschmolzene Butter', 'bls:Q6A4000'],
+    ['grüner Salat', undefined], // not "Grüne-Bohnen-Salat"
+    ['frische Kräuter', undefined], // not "Frischkäsezubereitung mit Kräutern"
+    ['frische Hefe', 'bls:R459000'], // Backhefe frisch, 128 kcal, not Nährhefe
+    ['Weißkraut', 'bls:G342100'],
+    ['Rotkraut', 'bls:G341100'],
+    ['Karotten, geraspelt', 'bls:G620100'],
+    ['Karotten, gestiftelt', 'bls:G620100'],
+    ['geraspelte Karotten', 'bls:G620100'],
+    ['Zucchini, geraspelt', 'bls:G582100'],
+    ['Gurke, gehobelt', 'bls:G520100'],
+    ['Kartoffeln, gerieben', 'bls:K110100'],
+    ['Zwiebeln, in Ringen', 'bls:G480100'],
+    ['Zwiebel, gewürfelt', 'bls:G480100'],
+    ['Tomaten, in Scheiben', 'bls:G561100'],
+    ['Paprika, in Streifen', 'bls:G543100'],
+    ['Kartoffeln, in Würfeln', 'bls:K110100'],
+    ['Sellerie, in Würfeln', 'bls:G660100'],
+    ['Lauch, in Ringe geschnitten', 'bls:G470100'],
+    ['Butter, zerlassen', 'bls:Q6A4000'],
+    ['Butter, geschmolzen', 'bls:Q6A4000'],
+    ['Bananen, zerdrückt', 'bls:F503100'],
+    ['zerdrückte Bananen', 'bls:F503100'],
+    ['Avocado, zerdrückt', 'bls:F502100'],
+    ['Kürbis, püriert', 'bls:G581100'],
+    ['Petersilie, abgezupft', 'bls:G250100'],
+    ['Knoblauch, fein gehackt', 'bls:G490100'],
+    ['Schlagobers, flüssig', 'bls:M173900'],
+    ['gehobelte Mandeln', 'bls:H210100'],
+    ['Tomaten, getrocknet', 'bls:G560400'], // still the dried tomato, not the raw one
+    ['Pilze, getrocknet', 'bls:K718400'],
+    ['Lachs, geräuchert', 'bls:T410600'],
+    ['Ingwer, gemahlen', undefined], // the powder is not in the BLS
+    ['Joghurt, griechisch', undefined],
+    ['Mais aus der Dose', 'bls:G570902'], // Zuckermais Konserve
   ]
   for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
 })
