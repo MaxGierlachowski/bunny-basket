@@ -20,6 +20,13 @@ test('search finds everyday foods and drinks first', () => {
   assert.equal(searchFoods('Kaffee')[0].unit, 'ml')
 })
 
+test('search shows the basic food before dishes, and dishes when they are asked for', () => {
+  assert.deepEqual(names('rote linsen'), ['Linse rot reif', 'Linse rot, reif, gekocht', 'Rote-Linsensuppe mit Koriander'])
+  assert.match(names('Linsensuppe')[0], /^Linsensuppe/)
+  assert.equal(names('Süßkartoffel')[0], 'Batate/Süßkartoffel, roh')
+  assert.equal(names('Tomaten')[0], 'Tomate roh')
+})
+
 test('own foods come before the BLS', () => {
   const own = { id: 'own-feta', name: 'Feta vom Bauern', source: 'own' as const, department: 'kuehlregal' as const, per100: { kcal: 250, protein: 15, carbs: 1, fat: 20 } }
   assert.equal(searchFoods('feta', [own])[0].id, 'own-feta')
