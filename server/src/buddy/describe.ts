@@ -199,8 +199,9 @@ export function describe(ctx: ToolContext, tool: string, input: any, lang: Lang,
     case 'offer_recipe_images': {
       const r = recipe(input.id ?? input.recipeId)
       d.target = r?.name ?? ''
-      const picture = input.url ? hostOf(input.url) : input.data ? pick(lang, 'mitgeschicktes Bild', 'attached picture') : pick(lang, 'Bild zur Auswahl', 'picture to choose')
-      d.details = [{ label: pick(lang, 'Bild', 'Picture'), from: r?.image ? pick(lang, 'bisheriges Bild', 'current picture') : '—', to: picture ?? '—' }]
+      const picture = input.url ? hostOf(input.url) : input.data ? pick(lang, 'mitgeschicktes Bild', 'attached picture') : pick(lang, 'das gewählte', 'the chosen one')
+      // Choosing from pictures without one yet: the previews say it all
+      if (r?.image || tool === 'set_recipe_image') d.details = [{ label: pick(lang, 'Bild', 'Picture'), from: r?.image ? pick(lang, 'bisheriges Bild', 'current picture') : '—', to: picture ?? '—' }]
       break
     }
     // Week plan
