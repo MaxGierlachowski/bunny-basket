@@ -76,22 +76,28 @@ const keyLabel = (saved: AiConnection | null, sameTarget: boolean, provider: AiP
   return saved.usable ? t('Schlüssel gespeichert, endet auf {hint}', { hint: saved.hint }) : t('Gespeicherter Schlüssel nicht lesbar, bitte neu eingeben')
 }
 
-/** Starts the form again when the connection arrives from the server or changes on another phone. */
+/**
+ * Starts the form again when the connection arrives from the server or changes on another phone, or after a save
+ * changed it. The confirmation lives here, so it survives that new start.
+ */
 function Connection({ use, voiceHint }: { use: AiUse; voiceHint?: boolean }) {
   const saved = useConnection(use)
-  return <ConnectionForm key={[saved?.provider, saved?.baseUrl, saved?.model].join('|')} use={use} saved={saved} voiceHint={voiceHint} />
+  const [done, setDone] = useState(false)
+  return <ConnectionForm key={[saved?.provider, saved?.baseUrl, saved?.model].join('|')} use={use} saved={saved} voiceHint={voiceHint} done={done} setDone={setDone} />
 }
 
 /**
  * Provider, model and address of one connection. The key is only sent when typed; the server requires it again for
  * another provider or address, so a stored key never goes anywhere else.
  */
-function ConnectionForm({ use, saved, voiceHint }: { use: AiUse; saved: AiConnection | null; voiceHint?: boolean }) {
+type FormProps = { use: AiUse; saved: AiConnection | null; voiceHint?: boolean; done: boolean; setDone: (done: boolean) => void }
+
+function ConnectionForm({ use, saved, voiceHint, done, setDone }: FormProps) {
   const [provider, setProvider] = useState<AiProvider>(saved?.provider ?? 'openai')
   const [key, setKey] = useState('')
   const [model, setModel] = useState(saved?.model ?? '')
   const [baseUrl, setBaseUrl] = useState(saved?.baseUrl ?? '')
-  const [state, setState] = useState<{ busy?: boolean; done?: boolean; error?: string }>({})
+  const [state, setState] = useState<{ busy?: boolean; error?: string }>({})
   const info = PROVIDERS[provider]
   const address = provider === 'custom' ? baseUrl.trim().replace(/\/+$/, '') || undefined : undefined
   const sameTarget = !!saved && saved.provider === provider && (saved.baseUrl ?? undefined) === address
@@ -99,10 +105,12 @@ function ConnectionForm({ use, saved, voiceHint }: { use: AiUse; saved: AiConnec
 
   const save = async () => {
     setState({ busy: true })
+    setDone(false)
     try {
       await saveConnection(use, { provider, model: model.trim() || undefined, baseUrl: address, key: key.trim() || undefined })
       setKey('')
-      setState({ done: true })
+      setState({})
+      setDone(true)
     } catch (e) {
       setState({ error: errorText(e) })
     }
@@ -112,6 +120,7 @@ function ConnectionForm({ use, saved, voiceHint }: { use: AiUse; saved: AiConnec
     try {
       await removeConnection(use)
       setState({})
+      setDone(false)
     } catch (e) {
       setState({ error: errorText(e) })
     }
@@ -126,6 +135,7 @@ function ConnectionForm({ use, saved, voiceHint }: { use: AiUse; saved: AiConnec
           setProvider(p)
           setModel('')
           setState({})
+          setDone(false)
         }}
       />
       <TextField
@@ -144,7 +154,7 @@ function ConnectionForm({ use, saved, voiceHint }: { use: AiUse; saved: AiConnec
       {saved && !sameTarget ? <Text className="px-1 text-[13px] text-ink-2">{t('Für einen anderen Anbieter oder eine andere Adresse gib den Schlüssel neu ein.')}</Text> : null}
       {voiceHint && provider !== 'openai' ? <Text className="px-1 text-[13px] text-ink-2">{t('Die Spracheingabe braucht einen OpenAI Schlüssel, alles andere geht auch mit {provider}.', { provider: info.label })}</Text> : null}
       {state.error ? <Text className="px-1 text-[15px] text-danger">{state.error}</Text> : null}
-      <Button label={state.done ? t('Gespeichert') : t('Speichern')} onPress={save} loading={state.busy} disabled={needsKey && !key.trim()} />
+      <Button label={done ? t('Gespeichert') : t('Speichern')} onPress={save} loading={state.busy} disabled={needsKey && !key.trim()} />
       {saved ? <Button label={t('Schlüssel entfernen')} variant="plain" onPress={remove} /> : null}
     </>
   )

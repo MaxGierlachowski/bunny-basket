@@ -13,7 +13,7 @@ import { healthName } from '@/lib/health'
 import { syncNow, useSyncStatus } from '@/lib/sync'
 import { useApp, useHousehold, useProfile } from '@/store'
 import type { Appearance, BunnyMoments } from '@shared/prefs.ts'
-import { useConnection } from '@/lib/account'
+import { signOutText, useConnection } from '@/lib/account'
 import { setPref, usePref } from '@/store/prefs'
 import { forgetAccountOnDevice, useSettings } from '@/store/settings'
 import { useSupport, useUnreadReply } from '@/lib/support'
@@ -41,7 +41,7 @@ export default function Settings() {
   const { consent } = useAnalytics()
 
   const leave = () =>
-    demo ? signOut() : dialog(t('Abmelden?'), t('Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.'), [
+    demo ? signOut() : dialog(t('Abmelden?'), signOutText(), [
       { text: t('Abbrechen'), style: 'cancel' },
       { text: t('Abmelden'), style: 'destructive', onPress: signOut },
     ])

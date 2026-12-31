@@ -85,6 +85,7 @@ export const EN: Record<string, string> = {
   "Dein Tagesziel": "Your daily goal",
   "Dein Token": "Your token",
   "Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.": "Your data stays in your account and comes back when you sign in again.",
+  "Dein KI-Schlüssel liegt nur auf diesem Handy und wird hier gelöscht. Speichere ihn vorher im Konto, wenn du ihn behalten willst.": "Your AI key is only on this phone and will be deleted here. Save it to your account first if you want to keep it.",
   "Deine Nachricht": "Your message",
   "Deine Portion": "Your portion",
   "Demo beenden": "End demo",

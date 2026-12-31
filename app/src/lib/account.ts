@@ -63,6 +63,14 @@ export async function uploadLocalKeys() {
   }
 }
 
+/** The sign out question. A key that is only on this phone is deleted with it, so it says so. */
+export function signOutText() {
+  const keys = useSettings.getState().legacy?.keys
+  const text = t('Deine Daten bleiben im Konto und kommen beim nächsten Anmelden zurück.')
+  if (!keys || !AI_USES.some((use) => keys[use])) return text
+  return `${text} ${t('Dein KI-Schlüssel liegt nur auf diesem Handy und wird hier gelöscht. Speichere ihn vorher im Konto, wenn du ihn behalten willst.')}`
+}
+
 export const KEY_QUESTION = {
   title: t('Schlüssel im Konto speichern?'),
   body: t(
@@ -82,7 +90,8 @@ export async function uploadWithFeedback() {
  * same use is not needed here any more and is deleted from the phone without asking (nothing is uploaded).
  */
 export async function askAboutLocalKeys(ai: AiConnections) {
-  const { legacy, keyUpload } = useSettings.getState()
+  const { legacy, keyUpload, owner } = useSettings.getState()
+  if (owner !== useApp.getState().userId) return // data of another account, cleared on sign in
   const waiting = AI_USES.filter((use) => legacy?.keys?.[use])
   for (const use of waiting) if (ai[use]?.usable) await deleteLocalKey(use)
   if (keyUpload || !AI_USES.some((use) => useSettings.getState().legacy?.keys?.[use])) return

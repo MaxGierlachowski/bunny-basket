@@ -2,6 +2,7 @@ import { LogtoProvider, UserScope, useLogto, type IdTokenClaims } from '@logto/r
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useApp } from '@/store'
 import { forgetAccountOnDevice, useSettings } from '@/store/settings'
+import { hydrated } from '@/store/hydrated'
 import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
@@ -40,9 +41,10 @@ function Bridge({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || demo) return
     let stop: (() => void) | undefined
-    getIdTokenClaims()
-      .then((c) => {
+    Promise.all([getIdTokenClaims(), hydrated(useApp), hydrated(useSettings)])
+      .then(([c]) => {
         setClaims(c)
+        // After both stores loaded: data of the previous account on this phone goes (store/settings.ts).
         useApp.getState().signedIn(c.sub)
         stop = startAutoSync()
       })

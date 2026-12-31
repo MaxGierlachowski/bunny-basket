@@ -4,11 +4,12 @@ import type { AiConnections } from '@shared/buddy.ts'
 import type { SyncRecord } from '@shared/sync.ts'
 import { DialogHost } from '@/components/DialogHost'
 import { NoKey } from '@/components/NoKey'
-import { askAboutLocalKeys } from '@/lib/account'
+import AiSettingsScreen from '@/app/settings/ai'
+import { askAboutLocalKeys, signOutText } from '@/lib/account'
 import { api } from '@/lib/api'
 import { syncNow } from '@/lib/sync'
 import { localChanges, useApp } from '@/store'
-import { prefs, setPref } from '@/store/prefs'
+import { prefs, setPref, usePref } from '@/store/prefs'
 import { forgetAccountOnDevice, useSettings } from '@/store/settings'
 
 const mockStored = new Map<string, string>()
@@ -97,12 +98,63 @@ test('on the first sync after the update the phone\'s values become the account\
   expect(useSettings.getState().legacy?.prefs).toBeUndefined()
 })
 
-test('the account\'s values win over an updated phone that comes second', async () => {
-  await phoneFromBuild8({ appearance: 'light', nudges: true })
+test('per preference: the account keeps what it has and gets the old values it does not have', async () => {
+  await phoneFromBuild8({ appearance: 'light', nudges: false })
   server([setting('appearance', 'dark')])
   await syncNow()
-  expect(prefs().appearance).toBe('dark')
+  expect(prefs()).toMatchObject({ appearance: 'dark', nudges: false })
+  expect(settingChanges().map((c) => c.data)).toEqual([{ id: 'nudges', value: false }])
+})
+
+test('until the first sync the phone keeps its old values, also offline', async () => {
+  await phoneFromBuild8({ appearance: 'dark', reminders: false, goalShown: '2026-12-30' })
+  mockApi.mockRejectedValue(new (jest.requireActual('@/lib/api').ApiError)('offline', 0, 'offline'))
+  await syncNow()
+  expect(prefs()).toMatchObject({ appearance: 'dark', reminders: false, goalShown: '2026-12-30' })
+  const { result } = await renderHook(() => usePref('goalShown'))
+  expect(result.current).toBe('2026-12-30') // Today does not show the moment again, so nothing is written
   expect(settingChanges()).toEqual([])
+  expect(useSettings.getState().legacy?.prefs).toBeDefined()
+})
+
+test('a change before the first sync does not cost the other old values', async () => {
+  await phoneFromBuild8({ appearance: 'dark', nudges: false, bunnyMoments: 'aus' })
+  setPref('bunnyMoments', 'viel') // offline, before the first sync
+  server([])
+  await syncNow()
+  expect(prefs()).toMatchObject({ appearance: 'dark', nudges: false, bunnyMoments: 'viel' })
+  expect(useSettings.getState().legacy?.prefs).toBeUndefined()
+})
+
+test('another account on this phone without signing out gets nothing of the previous one', async () => {
+  await phoneFromBuild8({ appearance: 'dark', ai: { provider: 'openai', connected: true } })
+  mockSecure.set('ai-key', KEY)
+  useSettings.setState({ keyUpload: 'no' })
+  useApp.getState().signedIn('ben')
+  await waitFor(() => expect(mockSecure.has('ai-key')).toBe(false))
+  expect(useSettings.getState()).toMatchObject({ legacy: undefined, keyUpload: undefined })
+  expect(prefs().appearance).toBe('system')
+  const sent = server()
+  await withDialogs()
+  await act(() => askAboutLocalKeys(noAi))
+  expect(screen.queryByText('Schlüssel im Konto speichern?')).toBeNull()
+  expect(sent).toEqual([])
+})
+
+test('the first start after the update with the same account keeps the old data', async () => {
+  await phoneFromBuild8({ appearance: 'dark', ai: { provider: 'openai', connected: true } })
+  mockSecure.set('ai-key', KEY)
+  useApp.getState().signedIn('anna')
+  await new Promise((done) => setTimeout(done, 0))
+  expect(mockSecure.get('ai-key')).toBe(KEY)
+  expect(useSettings.getState().legacy).toMatchObject({ prefs: { appearance: 'dark' }, keys: { buddy: { provider: 'openai' } } })
+  expect(prefs().appearance).toBe('dark')
+})
+
+test('signing out with a key only on this phone says that it is deleted here', async () => {
+  expect(signOutText()).not.toMatch(/gelöscht/)
+  await oldPhoneWithKey()
+  expect(signOutText()).toMatch(/nur auf diesem Handy.*gelöscht/)
 })
 
 test('signing out leaves nothing of the account for the next one on this phone', async () => {
@@ -186,4 +238,15 @@ test('reminders on in the account, a new phone says no: only this phone has none
   expect(Notifications.requestPermissionsAsync).toHaveBeenCalled()
   expect(prefs().reminders).toBe(true)
   expect(settingChanges()).toEqual([])
+})
+
+test('saving another provider keeps the confirmation visible', async () => {
+  const sent = server()
+  await render(<SafeAreaProvider initialMetrics={safeArea}><AiSettingsScreen /></SafeAreaProvider>)
+  await fireEvent.press(screen.getByText('Anthropic'))
+  await fireEvent.changeText(screen.getByPlaceholderText('sk-ant-...'), 'sk-ant-new-key-4242')
+  await fireEvent.press(screen.getByText('Speichern'))
+  await waitFor(() => expect(sent.some((s) => s.path === '/api/ai/connections/buddy')).toBe(true))
+  await waitFor(() => expect(screen.getByText('Schlüssel gespeichert, endet auf 4242')).toBeTruthy())
+  expect(screen.getByText('Gespeichert')).toBeTruthy()
 })

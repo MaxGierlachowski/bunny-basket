@@ -8,6 +8,7 @@ import type { PrefRecord } from '@shared/prefs.ts'
 import type { Kind, SyncRecord, SyncResponse } from '@shared/sync.ts'
 import type { Food, HouseholdSettings, ListItem, LogEntry, Meal, PlanEntry, Profile, Recipe } from '@shared/types.ts'
 import { DEFAULT_HOUSEHOLD, DEFAULT_PROFILE, newId } from '@shared/rules.ts'
+import { claimDeviceData } from './settings'
 import { storage } from './storage'
 
 type Meta = { updatedAt: string; deleted?: boolean }
@@ -81,6 +82,7 @@ export const useApp = create<AppState>()(
           return { ...(next as Partial<Records>), sync: { cursor, householdId, lastSyncedAt: syncedAt } }
         }),
       signedIn: (userId) => {
+        claimDeviceData(userId, get().userId)
         if (get().userId === userId) return
         set({ ...empty(), sync: freshSync(), userId, ai: null })
       },

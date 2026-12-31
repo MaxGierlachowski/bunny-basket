@@ -24,6 +24,8 @@ type Settings = {
   legacy?: Legacy
   /** Answer to "save the key from this phone with the account?", asked once. */
   keyUpload?: 'yes' | 'no'
+  /** The account legacy and keyUpload belong to (claimDeviceData). */
+  owner?: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
 }
 
@@ -68,8 +70,19 @@ export async function deleteLocalKey(use: AiUse) {
   useSettings.getState().set({ legacy: { ...legacy, keys } })
 }
 
-/** Signing out: nothing of the account stays on this phone for the next one. */
+/** Signing out or another account: nothing of the previous account stays on this phone. */
 export async function forgetAccountOnDevice() {
-  await Promise.all((Object.keys(STORE_KEYS) as AiUse[]).map(deleteLocalKey))
   useSettings.getState().set({ legacy: undefined, keyUpload: undefined })
+  await Promise.all(Object.values(STORE_KEYS).map((name) => SecureStore.deleteItemAsync(name)))
+}
+
+/**
+ * Signing in. What builds up to 8 left on this phone belongs to the account that was signed in when the update came
+ * (`storeUser`, the user of the synced store) and stays for it. Another account on this phone, even without signing
+ * out, gets none of it: no old settings and no question about the previous person's key.
+ */
+export function claimDeviceData(userId: string, storeUser: string | null) {
+  const { owner, legacy, keyUpload } = useSettings.getState()
+  if ((owner ?? storeUser) !== userId && (legacy || keyUpload)) void forgetAccountOnDevice()
+  useSettings.getState().set({ owner: userId })
 }
