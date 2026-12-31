@@ -56,7 +56,6 @@ test('matches foods by name', () => {
 test('an ingredient is the basic food, not a dish made of it', () => {
   const cases: [string, string][] = [
     ['rote Linsen', 'bls:H730000'], // Linse rot reif, not the Rote-Linsensuppe
-    ['gelbe Linsen', 'bls:H725100'],
     ['Linsen', 'bls:H725100'],
     ['rote Paprika', 'bls:G543100'],
     ['gelbe Paprika', 'bls:G542100'],
@@ -99,4 +98,80 @@ test('raw or dry unless the ingredient says cooked or canned', () => {
 test('the household\'s own food still comes first', () => {
   const own = { id: 'own-linsen', name: 'Rote Linsen Bio', source: 'own' as const, department: 'trocken' as const, per100: { kcal: 340, protein: 24, carbs: 50, fat: 2 } }
   assert.equal(matchFood('rote Linsen', [own])?.id, 'own-linsen')
+})
+
+test('words that change a food are never dropped: rather no food than a wrong one', () => {
+  // Checked by hand against the BLS, calories included: undefined where the BLS has no such food
+  const cases: [string, string | undefined][] = [
+    ['grüner Tee', undefined],
+    ['schwarzer Tee', undefined],
+    ['geriebener Käse', undefined],
+    ['getrocknete Pilze', undefined],
+    ['schwarze Bohnen', undefined],
+    ['gemahlener Ingwer', undefined],
+    ['vegane Butter', undefined],
+    ['glutenfreies Mehl', undefined],
+    ['Rindfleisch', undefined],
+    ['getrocknete Tomaten', 'bls:G560400'],
+    ['getrocknete Aprikosen', 'bls:F201400'],
+    ['getrocknete Steinpilze', 'bls:K718400'],
+    ['getrocknete Cranberries', 'bls:F414400'],
+    ['gemahlene Mandeln', 'bls:H210400'],
+    ['gemahlener Kümmel', undefined],
+    ['gemahlener Zimt', undefined],
+    ['gemahlener Pfeffer', undefined],
+    ['gemahlene Haselnüsse', 'bls:H130400'],
+    ['geräucherter Lachs', 'bls:T410600'],
+    ['geräucherter Speck', 'bls:W411000'],
+    ['geräucherter Tofu', undefined],
+    ['eingelegte Gurken', undefined],
+    ['eingelegte Paprika', undefined],
+    ['vegane Margarine', undefined],
+    ['veganer Käse', 'bls:Q590000'],
+    ['laktosefreie Milch', 'bls:M114200'],
+    ['glutenfreie Nudeln', 'bls:E612000'],
+    ['roter Reis', undefined],
+    ['schwarzer Reis', undefined],
+    ['brauner Zucker', 'bls:S112000'],
+    ['weißer Zucker', 'bls:S111000'],
+    ['rote Bete', 'bls:G613100'],
+    ['rote Rüben', 'bls:G613100'],
+    ['gelbe Rüben', undefined],
+    ['grüner Spargel', 'bls:G450100'],
+    ['weißer Spargel', 'bls:G450100'],
+    ['grüne Erbsen', 'bls:G760100'],
+    ['grüne Paprika', 'bls:G541100'],
+    ['rote Chili', undefined],
+    ['schwarze Oliven', undefined],
+    ['grüne Oliven', 'bls:H510802'],
+    ['weiße Schokolade', 'bls:C532200'],
+    ['rote Zwiebeln', 'bls:G480100'],
+    ['rote Linsen', 'bls:H730000'],
+    ['große Kartoffeln', 'bls:K110100'],
+    ['kleine Zwiebeln', 'bls:G480100'],
+    ['mittelgroße Karotten', 'bls:G620100'],
+    ['reife Bananen', 'bls:F503100'],
+    ['reife Avocado', 'bls:F502100'],
+    ['frische Petersilie', undefined],
+    ['frischer Ingwer', 'bls:R211200'],
+    ['fein gehackte Zwiebeln', 'bls:G480100'],
+    ['gewürfelte Tomaten', 'bls:G561100'],
+    ['stückige Tomaten', 'bls:G561100'],
+    ['mehlige Kartoffeln', 'bls:K110100'],
+    ['Bio-Eier', undefined],
+    ['Zwiebel(n), rot', 'bls:G480100'],
+    ['Knoblauchzehe(n), gepresst', 'bls:G490100'],
+    ['Mehl, Type 405', 'bls:C214100'],
+    ['Butter, weich', 'bls:Q6A4000'],
+    ['Ei(er), Größe M', 'bls:E111100'],
+    ['Tomate(n), getrocknet, in Öl', 'bls:G567702'],
+    ['Hähnchenbrustfilet, ohne Haut', 'bls:V416100'],
+    ['Rinderhackfleisch', undefined],
+    ['Lachsfilet', undefined],
+    ['Räucherlachs', 'bls:T410600'],
+    ['Hühnerschenkel', undefined],
+    ['gelbe Linsen', undefined], // the BLS only has red lentils
+    ['Mais aus der Dose', undefined], // no grain maize for canned sweetcorn
+  ]
+  for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
 })
