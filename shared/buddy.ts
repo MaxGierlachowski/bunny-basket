@@ -96,9 +96,10 @@ export type BuddyMessage = {
 
 /**
  * A page of the conversation (ascending by seq) or the changes since a cursor. epoch changes when the history is
- * deleted: then the app drops what it cached. webSearch: whether the connected provider can search the web.
+ * deleted: then the app drops what it cached. webSearch: whether the connected provider can search the web; provider:
+ * the connected one, so the app can say why Google does not search.
  */
-export type BuddyPage = { epoch: string; rev: number; messages: BuddyMessage[]; more: boolean; webSearch: boolean }
+export type BuddyPage = { epoch: string; rev: number; messages: BuddyMessage[]; more: boolean; webSearch: boolean; provider?: AiProvider }
 
 /** Sending: clientId makes a repeated send (lost answer, second tap) return the same message instead of a second one. */
 export type BuddySend = { clientId: string; text: string; today: string; lang?: 'de' | 'en' }

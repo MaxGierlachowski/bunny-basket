@@ -1,6 +1,6 @@
 import type { BuddyMessage, BuddyPage } from '@shared/buddy.ts'
 import { ApiError, api } from '@/lib/api'
-import { forgetChat, loadOlder, merge, refresh, send, useChat } from '@/lib/buddyChat'
+import { bindChat, forgetChat, loadOlder, merge, refresh, send, useChat } from '@/lib/buddyChat'
 
 jest.mock('expo-sqlite/kv-store', () => ({ __esModule: true, default: { getItem: async () => null, setItem: async () => undefined, removeItem: async () => undefined } }))
 jest.mock('@/lib/api', () => ({ ...jest.requireActual('@/lib/api'), api: jest.fn() }))
@@ -57,4 +57,20 @@ test('offline the cache stays readable; a send that did not arrive keeps its id 
   await send('Hallo')
   expect(useChat.getState()).toMatchObject({ offline: false, unsent: null })
   expect(useChat.getState().messages.at(-1)?.status).toBe('queued')
+})
+
+test('another account on this phone, without signing out, does not see the previous chat; late answers are dropped', async () => {
+  bindChat('anna')
+  useChat.setState({ epoch: 'e1', rev: 2, messages: [msg(1), msg(2)] })
+  bindChat('anna')
+  expect(useChat.getState().messages).toHaveLength(2)
+
+  let answer: (page: BuddyPage) => void = () => undefined
+  mockApi.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+  const pending = refresh()
+  bindChat('ben')
+  expect(useChat.getState()).toMatchObject({ owner: 'ben', epoch: null, messages: [] })
+  answer(page([msg(3, { text: 'für Anna' })], { rev: 3 }))
+  await pending
+  expect(useChat.getState()).toMatchObject({ owner: 'ben', epoch: null, messages: [] })
 })

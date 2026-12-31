@@ -1,6 +1,6 @@
 import { Image } from 'expo-image'
 import { router } from 'expo-router'
-import { Check, ExternalLink, RotateCcw, Search } from 'lucide-react-native'
+import { ArrowRight, Check, ChevronDown, ChevronUp, ExternalLink, RotateCcw } from 'lucide-react-native'
 import { useState } from 'react'
 import { Linking, Pressable, ScrollView, Text, View } from 'react-native'
 import type { BuddyPart } from '@shared/buddy.ts'
@@ -41,7 +41,7 @@ function Recipes({ ids }: { ids: string[] }) {
   )
 }
 
-/** Sources of a web search as links; Google's search suggestions next to them, as Google asks. */
+/** Sources of a web search as links, with the site each goes to. */
 function Sources({ part }: { part: Extract<BuddyPart, { type: 'sources' }> }) {
   const c = useThemeColors()
   return (
@@ -54,12 +54,6 @@ function Sources({ part }: { part: Extract<BuddyPart, { type: 'sources' }> }) {
             <Text className="text-[14px] text-ink" numberOfLines={1}>{s.title}</Text>
             <Text className="text-[12px] text-ink-2" numberOfLines={1}>{host(s.url)}</Text>
           </View>
-        </Pressable>
-      ))}
-      {part.queries?.map((q) => (
-        <Pressable key={q} accessibilityRole="link" onPress={() => void Linking.openURL(`https://www.google.com/search?q=${encodeURIComponent(q)}`)} className="flex-row items-center gap-2 self-start rounded-full border border-line px-3 py-1.5 active:opacity-70">
-          <Search size={14} color={c.ink2} />
-          <Text className="text-[13px] text-ink-2">{q}</Text>
         </Pressable>
       ))}
     </View>
@@ -96,6 +90,49 @@ function Action({ part }: { part: Extract<BuddyPart, { type: 'action' }> }) {
 
 const CONFIRM_STATE = { done: 'Erledigt', declined: 'Abgelehnt', expired: 'Abgelaufen, frag Buddy nochmal', failed: 'Hat nicht geklappt' } as const
 
+/** What a confirmation changes: old and new value, as the server worked them out from the stored change. */
+function Details({ details }: { details: NonNullable<Extract<BuddyPart, { type: 'confirm' }>['details']> }) {
+  const c = useThemeColors()
+  return (
+    <View className="gap-1.5">
+      {details.map((d, i) => (
+        <View key={i} className="gap-0.5">
+          <Text className="text-[13px] text-ink-2">{d.label}</Text>
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            {d.from !== undefined ? (
+              <>
+                <Text className="text-[15px] text-ink-2 line-through">{d.from}</Text>
+                <ArrowRight size={14} color={c.ink3} />
+              </>
+            ) : null}
+            {d.to !== undefined ? <Text className="text-[15px] font-semibold text-ink">{d.to}</Text> : null}
+          </View>
+        </View>
+      ))}
+    </View>
+  )
+}
+
+/** The full content of a recipe or meal from the web, folded away until the person wants to read it. */
+function Preview({ text }: { text: string }) {
+  const c = useThemeColors()
+  const [open, setOpen] = useState(false)
+  const Icon = open ? ChevronUp : ChevronDown
+  return (
+    <View className="gap-2">
+      <Pressable onPress={() => setOpen(!open)} accessibilityRole="button" accessibilityState={{ expanded: open }} className="flex-row items-center gap-1 self-start active:opacity-70">
+        <Text className="text-[14px] font-semibold text-primary">{open ? t('Inhalt verbergen') : t('Inhalt zeigen')}</Text>
+        <Icon size={16} color={c.primary} />
+      </Pressable>
+      {open ? (
+        <Text className="rounded-xl bg-surface-2 px-3 py-2 text-[14px] leading-[20px] text-ink" selectable>
+          {text}
+        </Text>
+      ) : null}
+    </View>
+  )
+}
+
 /** A change that waits for the person: confirm or decline; pictures are chosen from a preview. */
 function Confirm({ part }: { part: Extract<BuddyPart, { type: 'confirm' }> }) {
   const [busy, setBusy] = useState(false)
@@ -110,6 +147,8 @@ function Confirm({ part }: { part: Extract<BuddyPart, { type: 'confirm' }> }) {
   return (
     <Card className="gap-3">
       <Text className="text-[15px] font-semibold text-ink">{part.label}</Text>
+      {part.details?.length ? <Details details={part.details} /> : null}
+      {part.preview ? <Preview text={part.preview} /> : null}
       {part.images ? (
         <View className="flex-row flex-wrap gap-2">
           {part.images.map((url, i) => (

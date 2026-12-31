@@ -57,6 +57,7 @@ export default function Buddy() {
   const more = useChat((s) => s.more)
   const offline = useChat((s) => s.offline)
   const webSearch = useChat((s) => s.webSearch)
+  const provider = useChat((s) => s.provider)
   const c = useThemeColors()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
@@ -145,6 +146,11 @@ export default function Buddy() {
               {t('Ich kenne eure Rezepte, den Plan, die Liste und was du gegessen hast. Eintragen und Planen mache ich gleich, du kannst es rückgängig machen. Löschen und Ändern erst, wenn du bestätigst.')}
             </Text>
             {webSearch ? <Text className="text-center text-[13px] text-ink-3">{t('Im Web suche ich über deinen KI-Anbieter.')}</Text> : null}
+            {!webSearch && provider === 'google' ? (
+              <Text className="text-center text-[13px] text-ink-3">
+                {t('Mit Google suche ich nicht im Web: Google verlangt, dass Suchergebnisse unverändert und mit Googles Suchvorschlägen gezeigt werden. Das kann ich im Chat nicht einhalten.')}
+              </Text>
+            ) : null}
             <View className="flex-row flex-wrap justify-center gap-2 pt-2">
               {IDEAS.map((idea) => (
                 <Chip key={idea} label={idea} onPress={() => void submit(idea)} />

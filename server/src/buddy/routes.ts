@@ -36,13 +36,14 @@ export function buddyRoutes({ db, net, publicUrl, aiFor, limitAi, runner }: Budd
   const routes = new Hono<Env>()
 
   const pageOf = (userId: string, body: Pick<BuddyPage, 'messages' | 'more'> & { rev?: number }): BuddyPage => {
-    let web = false
+    let ai: AiSettings | undefined
     try {
-      web = searchesWeb(aiFor(userId))
+      ai = aiFor(userId)
     } catch {
       // no key: the app shows how to connect one
     }
-    return { epoch: state(db, userId).epoch, rev: body.rev ?? latestRev(db, userId), messages: body.messages, more: body.more, webSearch: web }
+    const web = !!ai && searchesWeb(ai)
+    return { epoch: state(db, userId).epoch, rev: body.rev ?? latestRev(db, userId), messages: body.messages, more: body.more, webSearch: web, provider: ai?.provider }
   }
 
   /** ?before=seq pages back (newest first page without it), ?since=rev returns what changed after the cursor. */
