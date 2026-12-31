@@ -3,9 +3,12 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { LEGACY_FOODS, STARTER_RECIPE_IDS } from '@shared/catalog.ts'
 import { BLS_FOODS } from '@shared/foods.ts'
+import type { AiConnections } from '@shared/buddy.ts'
+import type { PrefRecord } from '@shared/prefs.ts'
 import type { Kind, SyncRecord, SyncResponse } from '@shared/sync.ts'
 import type { Food, HouseholdSettings, ListItem, LogEntry, Meal, PlanEntry, Profile, Recipe } from '@shared/types.ts'
 import { DEFAULT_HOUSEHOLD, DEFAULT_PROFILE, newId } from '@shared/rules.ts'
+import { claimDeviceData } from './settings'
 import { storage } from './storage'
 
 type Meta = { updatedAt: string; deleted?: boolean }
@@ -20,6 +23,8 @@ type Records = {
   log: Rows<LogEntry>
   profile: Rows<Profile>
   household: Rows<HouseholdSettings>
+  /** Account preferences (store/prefs.ts), one record per preference. */
+  setting: Rows<PrefRecord>
 }
 
 type Value<K extends Kind> = Records[K] extends Rows<infer T> ? T : never
@@ -29,6 +34,8 @@ export type SyncState = { cursor: number; lastSyncedAt: string | null; household
 export type AppState = Records & {
   sync: SyncState
   userId: string | null
+  /** The account's AI connections as last seen from the server (lib/account.ts), so the screens know them offline. */
+  ai: AiConnections | null
   put: <K extends Kind>(kind: K, value: Value<K>) => void
   putMany: <K extends Kind>(kind: K, values: Value<K>[]) => void
   remove: (kind: Kind, id: string) => void
@@ -38,7 +45,7 @@ export type AppState = Records & {
   reset: () => void
 }
 
-const empty = (): Records => ({ food: {}, recipe: {}, meal: {}, plan: {}, list: {}, log: {}, profile: {}, household: {} })
+const empty = (): Records => ({ food: {}, recipe: {}, meal: {}, plan: {}, list: {}, log: {}, profile: {}, household: {}, setting: {} })
 const now = () => new Date().toISOString()
 const freshSync = (): SyncState => ({ cursor: 0, lastSyncedAt: null, householdId: null })
 
@@ -48,6 +55,7 @@ export const useApp = create<AppState>()(
       ...empty(),
       sync: freshSync(),
       userId: null,
+      ai: null,
       put: (kind, value) => get().putMany(kind, [value]),
       putMany: (kind, values) =>
         set((s) => {
@@ -74,21 +82,28 @@ export const useApp = create<AppState>()(
           return { ...(next as Partial<Records>), sync: { cursor, householdId, lastSyncedAt: syncedAt } }
         }),
       signedIn: (userId) => {
+        claimDeviceData(userId, get().userId)
         if (get().userId === userId) return
-        set({ ...empty(), sync: freshSync(), userId })
+        set({ ...empty(), sync: freshSync(), userId, ai: null })
       },
-      reset: () => set({ ...empty(), sync: freshSync(), userId: null }),
+      reset: () => set({ ...empty(), sync: freshSync(), userId: null, ai: null }),
     }),
     {
       name: 'bunny-basket',
       storage,
-      version: 1,
+      // 2: account preferences sync. Pull everything once, older apps skipped records of that kind.
+      version: 2,
+      migrate: (state, version) => {
+        const old = state as AppState
+        return (version < 2 ? { ...old, setting: {}, ai: null, sync: { ...old.sync, cursor: 0 } } : old) as AppState
+      },
       partialize: ({ put, putMany, remove, applySync, signedIn, reset, ...data }) => data,
     },
   ),
 )
 
-const KINDS: Kind[] = ['food', 'recipe', 'meal', 'plan', 'list', 'log', 'profile', 'household']
+/** Every kind this app understands, also sent with each sync so the server knows. */
+export const KINDS: Kind[] = ['food', 'recipe', 'meal', 'plan', 'list', 'log', 'profile', 'household', 'setting']
 
 /** Everything changed locally since the last sync, as sync records. */
 export function localChanges(state: AppState): SyncRecord[] {

@@ -1,7 +1,8 @@
 import { AppState as RNAppState } from 'react-native'
 import { create } from 'zustand'
 import type { SyncResponse } from '@shared/sync.ts'
-import { localChanges, removeStarterRecipes, useApp } from '@/store'
+import { KINDS, localChanges, removeStarterRecipes, useApp } from '@/store'
+import { adoptDeviceSettings } from '@/store/prefs'
 import { today } from './days'
 import { ApiError, api } from './api'
 import { repairImports } from './repairImports'
@@ -25,7 +26,7 @@ async function syncOnce() {
   try {
     let cursor = state.sync.cursor
     for (let i = 0; i === 0 || i < changes.length; i += 500) {
-      const data = await api<SyncResponse>('/api/sync', { method: 'POST', body: { cursor, changes: changes.slice(i, i + 500) } })
+      const data = await api<SyncResponse>('/api/sync', { method: 'POST', body: { cursor, changes: changes.slice(i, i + 500), kinds: KINDS } })
       // Joined another household: pull everything of it again, and push all local data into it.
       if (state.sync.householdId && data.householdId !== state.sync.householdId) {
         useApp.setState({ sync: { cursor: 0, lastSyncedAt: null, householdId: data.householdId } })
@@ -39,6 +40,7 @@ async function syncOnce() {
     }
     removeStarterRecipes(today())
     repairImports()
+    adoptDeviceSettings()
     useSyncStatus.setState({ status: 'idle' })
     return true
   } catch (e) {

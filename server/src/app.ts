@@ -9,7 +9,9 @@ import { logger } from 'hono/logger'
 import { secureHeaders } from 'hono/secure-headers'
 import { z } from 'zod'
 import { KINDS } from '../../shared/sync.ts'
+import type { AiSettings, AiUse } from '../../shared/buddy.ts'
 import { AiError, buddy, estimate, readLabel, transcribe } from './ai.ts'
+import { KeyError, connections, removeConnection, saveConnection, storedAi } from './aiKeys.ts'
 import { createVerifier, type AuthConfig } from './auth.ts'
 import type { Db } from './db.ts'
 import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
@@ -35,6 +37,8 @@ export type AppOptions = {
   support?: SupportConfig
   /** Outgoing requests (tests replace DNS and fetch). */
   net?: Net
+  /** AI_KEY_SECRET (aiKeys.ts). Null: keys cannot be stored, everything else works. */
+  keySecret?: Buffer | null
 }
 
 export type Env = { Variables: { userId: string } }
@@ -50,7 +54,10 @@ function peerAddress(c: Context) {
   }
 }
 
-const ai = z.object({ key: z.string().min(10).max(500), provider: z.enum(['openai', 'anthropic', 'google', 'mistral', 'custom']).optional(), model: z.string().max(100).optional(), baseUrl: z.url().startsWith('https://').optional() })
+const provider = z.enum(['openai', 'anthropic', 'google', 'mistral', 'custom'])
+/** Builds up to 8 send their key with every request. Newer apps send none, the server uses the stored one for `use`. */
+const ai = z.object({ key: z.string().min(10).max(500), provider: provider.optional(), model: z.string().max(100).optional(), baseUrl: z.url().startsWith('https://').optional() }).optional()
+const use = z.enum(['buddy', 'photos']).optional()
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/)
 
 const schemas = {
@@ -58,15 +65,17 @@ const schemas = {
   join: z.object({ code: z.string().trim().min(4).max(12) }),
   sync: z.object({
     cursor: z.number().int().min(0),
+    kinds: z.array(z.enum(KINDS)).max(KINDS.length).optional(),
     changes: z
       .array(z.object({ kind: z.enum(KINDS), id: z.string().min(1).max(80), updatedAt: z.iso.datetime(), deleted: z.boolean().optional(), data: z.unknown() }))
       .max(1000),
   }),
   importUrl: z.object({ url: z.url().startsWith('https://') }),
-  buddy: z.object({ ai, today: day, lang: z.enum(['de', 'en']).optional(), messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
-  estimate: z.object({ ai, lang: z.enum(['de', 'en']).optional(), text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
-  label: z.object({ ai, image: z.string().min(1).max(4_000_000) }),
-  transcribe: z.object({ ai, lang: z.enum(['de', 'en']).optional(), audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
+  connection: z.object({ provider, model: z.string().trim().max(100).optional(), baseUrl: z.url().startsWith('https://').max(300).optional(), key: z.string().trim().min(10).max(500).optional() }),
+  buddy: z.object({ ai, use, today: day, lang: z.enum(['de', 'en']).optional(), messages: z.array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(8000) })).min(1).max(40) }),
+  estimate: z.object({ ai, use, lang: z.enum(['de', 'en']).optional(), text: z.string().max(2000).optional(), image: z.string().max(4_000_000).optional() }),
+  label: z.object({ ai, use, image: z.string().min(1).max(4_000_000) }),
+  transcribe: z.object({ ai, use, lang: z.enum(['de', 'en']).optional(), audio: z.string().max(8_000_000), mime: z.string().max(40).optional() }),
   list: z.object({
     items: z
       .array(
@@ -96,6 +105,7 @@ export function createApp(db: Db, options: AppOptions) {
   const mcpOrigins = [publicUrl, ...DEV_ORIGINS, ...(options.origins ?? [])].map((o) => new URL(o).hostname)
   const apiCalls = new Limiter(240, 60_000)
   const aiCalls = new Limiter(30, 60_000)
+  const keySecret = options.keySecret ?? null
   const anonymous = new Limiter(60, 60_000)
 
   const app = new Hono<Env>()
@@ -181,8 +191,8 @@ export function createApp(db: Db, options: AppOptions) {
   })
 
   api.post('/sync', json(schemas.sync), (c) => {
-    const { cursor, changes } = c.req.valid('json')
-    return c.json(sync(db, c.get('userId'), cursor, changes))
+    const { cursor, changes, kinds } = c.req.valid('json')
+    return c.json(sync(db, c.get('userId'), cursor, changes, kinds))
   })
 
   api.get('/products/barcode/:code{[0-9]{6,14}}', async (c) => {
@@ -207,18 +217,34 @@ export function createApp(db: Db, options: AppOptions) {
     return recipe ? c.json(recipe) : c.json({ error: 'Auf dieser Seite wurde kein Rezept gefunden', code: 'NO_RECIPE' }, 422)
   })
 
-  api.post('/ai/buddy', limitAi, json(schemas.buddy), async (c) => c.json(await buddy(db, c.get('userId'), c.req.valid('json'))))
+  // AI connections stored with the account. Answers never contain a key, only its last four characters.
+  api.get('/ai/connections', (c) => c.json(connections(db, keySecret, c.get('userId'))))
+  api.post('/ai/connections/:use{buddy|photos}', limitAi, json(schemas.connection), async (c) =>
+    c.json(await saveConnection(db, keySecret, options.net, c.get('userId'), c.req.param('use') as AiUse, c.req.valid('json'))),
+  )
+  api.delete('/ai/connections/:use{buddy|photos}', (c) => {
+    removeConnection(db, c.get('userId'), c.req.param('use') as AiUse)
+    return c.json({ ok: true })
+  })
+
+  /** The key an old app sent (used once, not stored), else the stored connection. */
+  const aiFor = (c: Context<Env>, body: { ai?: AiSettings; use?: AiUse }, fallback: AiUse) => ({ ...(body.ai ?? storedAi(db, keySecret, c.get('userId'), body.use ?? fallback)), net: options.net })
+
+  api.post('/ai/buddy', limitAi, json(schemas.buddy), async (c) => {
+    const { ai, use, ...input } = c.req.valid('json')
+    return c.json(await buddy(db, c.get('userId'), aiFor(c, { ai, use }, 'buddy'), input))
+  })
   api.post('/ai/estimate', limitAi, json(schemas.estimate), async (c) => {
-    const { ai, ...input } = c.req.valid('json')
-    return c.json(await estimate(ai, input))
+    const { ai, use, ...input } = c.req.valid('json')
+    return c.json(await estimate(aiFor(c, { ai, use }, input.image ? 'photos' : 'buddy'), input))
   })
   api.post('/ai/label', limitAi, json(schemas.label), async (c) => {
-    const { ai, image } = c.req.valid('json')
-    return c.json(await readLabel(ai, image))
+    const { ai, use, image } = c.req.valid('json')
+    return c.json(await readLabel(aiFor(c, { ai, use }, 'photos'), image))
   })
   api.post('/ai/transcribe', limitAi, json(schemas.transcribe), async (c) => {
-    const { ai, audio, mime, lang } = c.req.valid('json')
-    return c.json({ text: await transcribe(ai, audio, mime, lang) })
+    const { ai, use, audio, mime, lang } = c.req.valid('json')
+    return c.json({ text: await transcribe(aiFor(c, { ai, use }, 'buddy'), audio, mime, lang) })
   })
 
   api.route('/support', supportRoutes(db, options.support))
@@ -254,7 +280,8 @@ export function createApp(db: Db, options: AppOptions) {
   app.notFound((c) => c.json({ error: 'Not found' }, 404))
   app.onError((error, c) => {
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
-    if (error instanceof AiError) return c.json({ error: error.message, code: 'AI_ERROR' }, error.status === 401 ? 400 : 502)
+    if (error instanceof KeyError) return c.json({ error: error.message, code: error.code }, error.status)
+    if (error instanceof AiError) return c.json({ error: error.message, code: 'AI_ERROR' }, error.status === 401 || error.status === 400 ? 400 : 502)
     console.error(error)
     return c.json({ error: 'Internal server error' }, 500)
   })

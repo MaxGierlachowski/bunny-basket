@@ -11,7 +11,7 @@ import { readLabelPhoto } from '@/lib/label'
 import { photoBase64 } from '@/lib/media'
 import { deliverFood, isWaitingForFood } from '@/lib/pick'
 import { newId, useApp, useFoods } from '@/store'
-import { useCanReadPhotos } from '@/store/settings'
+import { useCanReadPhotos } from '@/lib/account'
 import { t } from '@/lib/i18n'
 
 const DEPARTMENTS: Department[] = ['obst-gemuese', 'kuehlregal', 'brot', 'fleisch-fisch', 'trocken', 'konserven', 'fruehstueck', 'suesses', 'getraenke', 'tiefkuehl', 'backen', 'sonstiges']

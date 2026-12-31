@@ -3,17 +3,8 @@ import { useScreenViews } from '@mxgi/app-kit/screens'
 import { useEffect } from 'react'
 import { useApp } from '@/store'
 import { useSettings } from '@/store/settings'
+import { hydrated } from '@/store/hydrated'
 import { analytics, track } from './analytics'
-
-type Persisted = { persist: { hasHydrated: () => boolean; onFinishHydration: (listener: () => void) => () => void } }
-const hydrated = (store: Persisted) =>
-  new Promise<void>((done) => {
-    if (store.persist.hasHydrated()) return done()
-    const stop = store.persist.onFinishHydration(() => {
-      stop()
-      done()
-    })
-  })
 
 const appOpened = () => {
   const { demo } = useSettings.getState()

@@ -17,6 +17,7 @@ import { longDate, SLOTS, slotNames, slotNow, today } from '@/lib/days'
 import { kcal, number } from '@/lib/format'
 import { activeKcalToday } from '@/lib/health'
 import { useFoods, useProfile, useRecipes, useRows } from '@/store'
+import { setPref, usePref } from '@/store/prefs'
 import { useSettings } from '@/store/settings'
 import { useUnreadReply } from '@/lib/support'
 import { useThemeColors } from '@/theme/colors'
@@ -53,12 +54,12 @@ export default function Today() {
   }, 0)
 
   // A small bunny moment once a day when the goal is (about) reached.
-  const moments = useSettings((s) => s.bunnyMoments)
-  const goalShown = useSettings((s) => s.goalShown)
+  const moments = usePref('bunnyMoments')
+  const goalShown = usePref('goalShown')
   const reached = eaten.kcal >= goal * 0.9
   useEffect(() => {
     if (!reached || moments === 'aus' || goalShown === day) return
-    useSettings.getState().set({ goalShown: day })
+    setPref('goalShown', day)
     router.push('/goal-reached')
   }, [reached, moments, goalShown, day])
 

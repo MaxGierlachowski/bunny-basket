@@ -1,31 +1,42 @@
 import * as SecureStore from 'expo-secure-store'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import type { AiSettings } from '@shared/buddy.ts'
+import type { AiSettings, AiUse } from '@shared/buddy.ts'
+import { PREF_NAMES, type Prefs } from '@shared/prefs.ts'
 import { storage } from './storage'
 
-export type Appearance = 'system' | 'light' | 'dark'
-export type BunnyMoments = 'aus' | 'leise' | 'viel'
-/** Who reads photos: the phone itself (text recognition), the chat model, or an own model just for images. */
-export type VisionMode = 'device' | 'same' | 'api'
-type ModelSettings = Omit<AiSettings, 'key'> & { connected: boolean }
+type Connection = Omit<AiSettings, 'key'>
 
-/** Device settings. Not synced: the AI key stays on this phone (in the secure store). */
+/**
+ * What builds up to 8 kept on this phone. The preferences become the account's after the first sync if the account
+ * has none (store/prefs.ts); keys stay in the secure store until the person agrees to save them with the account
+ * (lib/account.ts). keys: provider, model and address of each key still on this phone.
+ */
+export type Legacy = { prefs?: Partial<Prefs>; keys?: Partial<Record<AiUse, Connection>> }
+
+/** Device settings, not synced. Account preferences live in the synced store (store/prefs.ts). */
 type Settings = {
   onboarded: boolean
   /** Demo mode: sample data, no account, nothing synced (lib/demo.ts). */
   demo: boolean
-  appearance: Appearance
-  bunnyMoments: BunnyMoments
-  nudges: boolean
-  /** Local notifications: cook or prep today, shopping, the week on Sunday. */
-  reminders: boolean
+  /** Apple Health or Health Connect: a permission of this phone. */
   health: boolean
-  /** Day the "Ziel erreicht" moment was last shown. */
-  goalShown: string
-  ai: ModelSettings
-  vision: ModelSettings & { mode: VisionMode }
+  legacy?: Legacy
+  /** Answer to "save the key from this phone with the account?", asked once. */
+  keyUpload?: 'yes' | 'no'
+  /** The account legacy and keyUpload belong to (claimDeviceData). */
+  owner?: string
   set: (patch: Partial<Omit<Settings, 'set'>>) => void
+}
+
+/** Build 8 and older: everything in one object, keys next to it in the secure store. */
+function fromVersion0(old: Record<string, any>): Omit<Settings, 'set'> {
+  const prefs: Partial<Prefs> = Object.fromEntries(PREF_NAMES.map((name) => [name, name === 'photoMode' ? old.vision?.mode : old[name]]).filter(([, v]) => v !== undefined))
+  const connection = ({ provider, model, baseUrl }: Record<string, any>): Connection => ({ provider, model, baseUrl })
+  const keys: Legacy['keys'] = {}
+  if (old.ai?.connected) keys.buddy = connection(old.ai)
+  if (old.vision?.connected) keys.photos = connection(old.vision)
+  return { onboarded: !!old.onboarded, demo: !!old.demo, health: !!old.health, legacy: { prefs, keys } }
 }
 
 export const useSettings = create<Settings>()(
@@ -33,49 +44,45 @@ export const useSettings = create<Settings>()(
     (set) => ({
       onboarded: false,
       demo: false,
-      appearance: 'system',
-      bunnyMoments: 'leise',
-      nudges: true,
-      reminders: true,
       health: false,
-      goalShown: '',
-      ai: { connected: false },
-      vision: { mode: 'device', connected: false },
       set: (patch) => set(patch),
     }),
-    { name: 'bunny-basket-settings', storage, partialize: ({ set, ...data }) => data },
+    {
+      name: 'bunny-basket-settings',
+      storage,
+      version: 1,
+      migrate: (old, version) => (version === 0 ? fromVersion0(old as Record<string, any>) : old) as Settings,
+      partialize: ({ set, ...data }) => data,
+    },
   ),
 )
 
-const KEY = 'ai-key'
-const VISION_KEY = 'ai-vision-key'
+// Keys of builds up to 8, kept on the phone until they are saved with the account.
+const STORE_KEYS: Record<AiUse, string> = { buddy: 'ai-key', photos: 'ai-vision-key' }
 
-export async function saveAiKey(key: string | null) {
-  if (key) await SecureStore.setItemAsync(KEY, key)
-  else await SecureStore.deleteItemAsync(KEY)
-  useSettings.getState().set({ ai: { ...useSettings.getState().ai, connected: !!key } })
+export const localKey = (use: AiUse) => SecureStore.getItemAsync(STORE_KEYS[use])
+
+export async function deleteLocalKey(use: AiUse) {
+  await SecureStore.deleteItemAsync(STORE_KEYS[use])
+  const { legacy } = useSettings.getState()
+  if (!legacy?.keys?.[use]) return
+  const { [use]: _, ...keys } = legacy.keys
+  useSettings.getState().set({ legacy: { ...legacy, keys } })
 }
 
-export async function saveVisionKey(key: string | null) {
-  if (key) await SecureStore.setItemAsync(VISION_KEY, key)
-  else await SecureStore.deleteItemAsync(VISION_KEY)
-  useSettings.getState().set({ vision: { ...useSettings.getState().vision, connected: !!key } })
+/** Signing out or another account: nothing of the previous account stays on this phone. */
+export async function forgetAccountOnDevice() {
+  useSettings.getState().set({ legacy: undefined, keyUpload: undefined })
+  await Promise.all(Object.values(STORE_KEYS).map((name) => SecureStore.deleteItemAsync(name)))
 }
 
-async function withKey(storeKey: string, { provider, model, baseUrl }: Omit<AiSettings, 'key'>): Promise<AiSettings | null> {
-  const key = await SecureStore.getItemAsync(storeKey)
-  return key ? { key, provider, model: model || undefined, baseUrl: baseUrl || undefined } : null
+/**
+ * Signing in. What builds up to 8 left on this phone belongs to the account that was signed in when the update came
+ * (`storeUser`, the user of the synced store) and stays for it. Another account on this phone, even without signing
+ * out, gets none of it: no old settings and no question about the previous person's key.
+ */
+export function claimDeviceData(userId: string, storeUser: string | null) {
+  const { owner, legacy, keyUpload } = useSettings.getState()
+  if ((owner ?? storeUser) !== userId && (legacy || keyUpload)) void forgetAccountOnDevice()
+  useSettings.getState().set({ owner: userId })
 }
-
-/** The person's AI settings with the key, or null when no key is stored. */
-export const aiSettings = () => withKey(KEY, useSettings.getState().ai)
-
-/** The model for photos, or null when the phone reads them itself (or no key is stored). */
-export async function visionSettings(): Promise<AiSettings | null> {
-  const { vision } = useSettings.getState()
-  if (vision.mode === 'device') return null
-  return vision.mode === 'same' ? aiSettings() : withKey(VISION_KEY, vision)
-}
-
-/** Whether photos can be read at all with the current settings. */
-export const useCanReadPhotos = () => useSettings((s) => s.vision.mode === 'device' || (s.vision.mode === 'same' ? s.ai.connected : s.vision.connected))

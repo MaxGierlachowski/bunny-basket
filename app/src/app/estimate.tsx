@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ActivityIndicator, Image, Text, View } from 'react-native'
 import type { Estimate } from '@shared/buddy.ts'
 import type { MealSlot } from '@shared/types.ts'
@@ -11,34 +11,37 @@ import { SLOTS, slotNames, slotNow } from '@/lib/days'
 import { photoBase64 } from '@/lib/media'
 import { estimateOnDevice, OnDeviceError } from '@/lib/onDevice'
 import { number } from '@/lib/format'
-import { aiSettings, useSettings, visionSettings } from '@/store/settings'
+import { photoUse, refreshAi } from '@/lib/account'
+import { useApp } from '@/store'
+import { prefs, usePref } from '@/store/prefs'
 import { lang, t } from '@/lib/i18n'
 
 /** Foto schätzen: photo or a short description, the person's model estimates, the person checks and logs. */
 export default function EstimateSheet() {
   const params = useLocalSearchParams<{ slot?: MealSlot }>()
-  const connected = useSettings((s) => s.ai.connected)
-  const vision = useSettings((s) => s.vision.mode)
+  const connected = useApp((s) => !!s.ai?.buddy?.usable)
+  const vision = usePref('photoMode')
   const [slot, setSlot] = useState<MealSlot>(params.slot ?? slotNow())
   const [photo, setPhoto] = useState<{ uri: string; base64: string } | null>(null)
   const [text, setText] = useState('')
   const [result, setResult] = useState<Estimate | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  useEffect(() => void refreshAi().catch(() => undefined), [])
 
   /** Photos go to the photo model or the phone's own model; a description alone goes to Buddy's model (or the phone's without a key). */
   const run = async (shot = photo) => {
     setError(null)
     const description = text.trim() || undefined
-    const onDevice = shot ? useSettings.getState().vision.mode === 'device' : !useSettings.getState().ai.connected
-    const ai = onDevice ? null : shot ? await visionSettings() : await aiSettings()
-    if (!onDevice && !ai) return setError(t('Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.'))
+    const use = shot ? photoUse(prefs().photoMode) : useApp.getState().ai?.buddy?.usable ? 'buddy' : null
+    const onDevice = !use
+    if (use && !useApp.getState().ai?.[use]?.usable) return setError(t('Für Fotos ist noch kein Schlüssel gespeichert. Trag ihn unter Buddy und KI ein.'))
     setBusy(true)
     try {
       setResult(
         onDevice
           ? await estimateOnDevice({ uri: shot?.uri, text: description })
-          : await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { ai, image: shot?.base64, text: description, lang }, timeoutMs: 90_000 }),
+          : await api<Estimate>('/api/ai/estimate', { method: 'POST', body: { use, image: shot?.base64, text: description, lang }, timeoutMs: 90_000 }),
       )
     } catch (e) {
       setError(e instanceof OnDeviceError ? e.message : errorText(e))
@@ -53,7 +56,7 @@ export default function EstimateSheet() {
     run(shot)
   }
 
-  if (!connected && vision !== 'device') return <NoKey what={t('Foto schätzen')} />
+  if (!connected && vision !== 'device') return <NoKey what={t('Foto schätzen')} use={photoUse(vision) ?? 'buddy'} />
 
   return (
     <Sheet>

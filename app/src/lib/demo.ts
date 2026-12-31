@@ -172,11 +172,12 @@ export function startDemo() {
   app.putMany('log', log)
   app.put('profile', { id: 'me', name: 'Sam', goalKcal: 2100, macros: { protein: 25, carbs: 45, fat: 30 }, body: { heightCm: 172, weightKg: 68, age: 31, sex: 'w', activity: 'mittel', aim: 'halten' } })
   app.put('household', { id: 'settings', store: 'billa' })
-  useSettings.getState().set({ demo: true, onboarded: true, goalShown: day })
+  app.put('setting', { id: 'goalShown', value: day })
+  useSettings.getState().set({ demo: true, onboarded: true })
 }
 
 /** Leaves the demo: the sample data goes, the welcome screen comes back. */
 export function stopDemo() {
   useApp.getState().reset()
-  useSettings.getState().set({ demo: false, onboarded: false, goalShown: '' })
+  useSettings.getState().set({ demo: false, onboarded: false })
 }

@@ -10,8 +10,8 @@ export const mcpAudience = 'https://api.test/mcp'
 const { publicKey, privateKey } = await generateKeyPair('ES384')
 const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 'ES384', kid: 'test' }] })
 
-export function testApp(options: Partial<AppOptions> = {}) {
-  const db = openDb(':memory:')
+/** db: pass one to start a second app on the same data (a restart, another secret). */
+export function testApp(options: Partial<AppOptions> = {}, db = openDb(':memory:')) {
   const app = createApp(db, { auth: { issuer, audience, mcpAudience, keys }, publicUrl: 'https://api.test', log: false, ...options })
   return { app, db }
 }

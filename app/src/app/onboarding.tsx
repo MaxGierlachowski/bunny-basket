@@ -10,6 +10,7 @@ import { GoalEditor } from '@/components/GoalEditor'
 import { ProviderPicker } from '@/components/ProviderPicker'
 import { Bunny, type BunnyPose } from '@/components/Bunny'
 import { Button, Card, Chip, KeyboardSafe, TextField } from '@/components/ui'
+import { saveConnection, useConnection } from '@/lib/account'
 import { track } from '@/lib/analytics'
 import { api, errorText } from '@/lib/api'
 import { useAuth } from '@/lib/auth'
@@ -17,7 +18,7 @@ import { number } from '@/lib/format'
 import { connectHealth, healthName } from '@/lib/health'
 import { syncNow } from '@/lib/sync'
 import { DEFAULT_PROFILE, useApp, useHousehold } from '@/store'
-import { saveAiKey, useSettings } from '@/store/settings'
+import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 import { t } from '@/lib/i18n'
 
@@ -88,8 +89,8 @@ export default function Onboarding() {
   const finish = () => {
     put('profile', profile)
     if (profile.name) api('/api/me', { method: 'POST', body: { name: profile.name } }).catch(() => undefined)
-    const { ai, health } = useSettings.getState()
-    track('onboarding_completed', { ai: ai.connected, health })
+    const { health } = useSettings.getState()
+    track('onboarding_completed', { ai: !!useApp.getState().ai?.buddy, health })
     useSettings.getState().set({ onboarded: true })
     router.replace('/')
   }
@@ -191,23 +192,31 @@ function StoreStep({ next }: { next: () => void }) {
 function AiStep({ next }: { next: () => void }) {
   const [key, setKey] = useState('')
   const [provider, setProvider] = useState<AiProvider>('openai')
+  const [message, setMessage] = useState('')
+  // A second phone or a reinstall: the account brings its key along.
+  const saved = useConnection('buddy')
   return (
     <Frame
       step="ki"
       pose="buddy"
       title={t('KI Helfer (optional)')}
-      text={t('Mit einem eigenen Schlüssel (OpenAI, Anthropic, Gemini oder Mistral) schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel bleibt auf diesem Handy.')}
+      text={t('Mit einem eigenen Schlüssel (OpenAI, Anthropic, Gemini oder Mistral) schätzt Buddy Fotos, plant mit euch und beantwortet Fragen. Der Schlüssel wird verschlüsselt mit deinem Konto auf unserem Server gespeichert, technisch könnte der Betreiber ihn entschlüsseln.')}
       next={async () => {
         if (key.trim()) {
-          useSettings.getState().set({ ai: { ...useSettings.getState().ai, provider, model: undefined, baseUrl: undefined } })
-          await saveAiKey(key.trim())
+          try {
+            await saveConnection('buddy', { provider, key: key.trim() })
+          } catch (e) {
+            return setMessage(errorText(e))
+          }
         }
         next()
       }}
       canSkip
     >
+      {saved ? <Text className="text-[15px] text-ink-2">{t('Buddy ist mit deinem Konto schon verbunden ({provider}).', { provider: PROVIDERS[saved.provider].label })}</Text> : null}
       <ProviderPicker value={provider} onChange={setProvider} />
       <TextField value={key} onChangeText={setKey} placeholder={PROVIDERS[provider].keyHint || t('Schlüssel')} autoCapitalize="none" autoCorrect={false} secureTextEntry />
+      {message ? <Text className="text-[15px] text-danger">{message}</Text> : null}
     </Frame>
   )
 }

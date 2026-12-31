@@ -1,6 +1,6 @@
 # KI-Agenten verbinden (MCP)
 
-Claude und andere KI-Agenten können Bunny Basket über das [Model Context Protocol](https://modelcontextprotocol.io) bedienen: Rezepte suchen und anlegen, die Woche planen, die Einkaufsliste füllen und das Tagebuch führen. Ein verbundener Agent kann eure Rezepte, den Wochenplan und die Einkaufsliste sowie dein Tagebuch, dein Profil und deine Ziele lesen und ändern. Er handelt als du, mit denselben Regeln wie die App.
+Claude und andere KI-Agenten können Bunny Basket über das [Model Context Protocol](https://modelcontextprotocol.io) bedienen: Rezepte suchen und anlegen, die Woche planen, die Einkaufsliste füllen und das Tagebuch führen. Ein verbundener Agent kann eure Rezepte, den Wochenplan und die Einkaufsliste sowie dein Tagebuch, dein Profil, deine Ziele und deine App-Einstellungen lesen und ändern, aber keinen KI-Schlüssel. Er handelt als du, mit denselben Regeln wie die App.
 
 Adresse: `https://bunny-basket.hosting.home.mxgi.io/mcp` (Streamable HTTP, zustandslos). In der App unter Einstellungen → KI-Agenten verbinden (MCP).
 
@@ -59,6 +59,8 @@ R = nur lesen, ! = löscht oder überschreibt etwas.
 | Haushalt | `get_household` | Mitglieder, Supermarkt und Laufweg, R |
 | | `update_household_settings` | Supermarkt und Laufweg |
 | | `create_invite_code` | Einladungscode |
+| Einstellungen | `get_settings` | Darstellung, Hasen Momente, Vorschläge, Erinnerungen, wer Fotos liest, und ob für Buddy und Fotos ein KI-Schlüssel gespeichert ist (mit Anbieter), R |
+| | `update_settings` | Darstellung, Hasen Momente, Vorschläge, Erinnerungen und wer Fotos liest. Kommt mit dem nächsten Sync auf alle Handys der Person |
 
 Fehler kommen als Text, mit dem der Agent weiterarbeiten kann („No recipe with id …“, „Not a real date“). Getränke und Wasser lassen sich nicht loggen, dafür gibt es [Bunny Sip](https://github.com/MaxGierlachowski/bunny-sip). Tools geben Ansichten zurück, nie rohe Datensätze oder ganze Tabellen.
 
@@ -70,11 +72,12 @@ Verglichen mit jedem Screen der App:
 | --- | --- |
 | Konto löschen, anderem Haushalt beitreten | Absichtlich nicht: zu folgenreich für einen Agenten |
 | Buddy, Foto schätzen, Etikett lesen | Laufen mit dem KI-Schlüssel der Person oder auf dem Handy. Der Agent ist selbst eine KI: er kann schätzen und `log_estimate` nutzen |
+| KI-Schlüssel, Anbieter und Adresse | Absichtlich nicht: Ein Agent kann einen Schlüssel weder lesen noch setzen oder entfernen und Anbieter oder Adresse nicht ändern. `get_settings` zeigt nur, ob ein Schlüssel gespeichert ist und bei welchem Anbieter |
 | Kochmodus, Teilen, Scanner, Onboarding, Demo | Reine Bedienung am Handy, die Daten dahinter gibt es als Tools |
 | API- und MCP-Token, Support Chat, Feedback, Updates | Verwaltung der App selbst |
 | Synchronisierung | Passiert von selbst: Änderungen über MCP kommen über `/api/sync` auf alle Geräte |
 
-Noch nicht verfügbar, weil diese Einstellungen bisher nur auf dem Gerät liegen: Darstellung, Hasen Momente, Vorschläge, Erinnerungen, Health Connect und Apple Health, der KI-Schlüssel für Buddy und die Zustimmung zu Nutzungsdaten. Der KI-Schlüssel wird auch später nicht über ein Tool lesbar sein.
+Health Connect und Apple Health, die Berechtigungen des Handys und die Zustimmung zu Nutzungsdaten gehören zum Gerät, nicht zum Konto, und sind daher nicht über MCP erreichbar. Den KI-Schlüssel speichert der Server verschlüsselt mit dem Konto; kein Tool kann ihn lesen.
 
 ## Rezeptbilder
 

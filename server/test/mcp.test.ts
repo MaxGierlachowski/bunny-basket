@@ -4,6 +4,8 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { HOUSEHOLD_IMAGE_BYTES } from '../src/images.ts'
 import type { Net } from '../src/net.ts'
 import { TOOLS } from '../src/tools/index.ts'
+import { randomBytes } from 'node:crypto'
+import type { AppOptions } from '../src/app.ts'
 import { get, mcpAudience, post, testApp, token, type App } from './helpers.ts'
 
 const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='
@@ -26,7 +28,7 @@ async function connect(app: App, bearer: string) {
 }
 
 /** Anna with a Logto token for the MCP resource, as an agent gets it through OAuth. */
-async function agent(options: { net?: Net } = {}, user = 'anna') {
+async function agent(options: Partial<AppOptions> = {}, user = 'anna') {
   const { app, db } = testApp(options)
   const appToken = await token(user)
   await get(app, '/api/me', appToken)
@@ -374,4 +376,24 @@ test('stored pictures have a limit per household, replacing still works when it 
   assert.match(replaced.image, /\.png$/)
   assert.equal((db.prepare("SELECT count(*) AS n FROM images WHERE id = 'big'").get() as any).n, 0)
   assert.ok(await call('set_recipe_image', { id: other.id, data: PNG }))
+})
+
+test('settings: read and change preferences, see the AI connection but never the key', async () => {
+  const { app, appToken, call } = await agent({ keySecret: randomBytes(32), net: { lookup: async () => [{ address: '93.184.216.34' }] } })
+  const key = 'sk-agent-must-not-see-4711'
+  assert.deepEqual(await call('get_settings'), { appearance: 'system', bunnyMoments: 'leise', nudges: true, reminders: true, photoMode: 'device', ai: { buddy: { connected: false }, photos: { connected: false } } })
+  await post(app, '/api/ai/connections/buddy', { provider: 'anthropic', key }, appToken)
+
+  const changed = await call('update_settings', { appearance: 'dark', reminders: false, photoMode: 'same' })
+  assert.deepEqual(changed, { appearance: 'dark', bunnyMoments: 'leise', nudges: true, reminders: false, photoMode: 'same', ai: { buddy: { connected: true, provider: 'Anthropic' }, photos: { connected: false } } })
+  assert.ok(!JSON.stringify(changed).includes('4711'))
+
+  // The phone gets the change with its next sync, as single records
+  const records = ((await (await post(app, '/api/sync', { cursor: 0, changes: [], kinds: ['setting'] }, appToken)).json()) as any).records
+  assert.deepEqual(records.map((r: any) => r.data).sort((a: any, b: any) => a.id.localeCompare(b.id)), [{ id: 'appearance', value: 'dark' }, { id: 'photoMode', value: 'same' }, { id: 'reminders', value: false }])
+
+  // No way to touch keys, providers or addresses
+  for (const args of [{ key }, { provider: 'custom' }, { baseUrl: 'https://evil.example.com' }, { ai: { buddy: null } }]) await assert.rejects(call('update_settings', args))
+  await assert.rejects(call('update_settings', {}), /at least one/)
+  assert.ok(!TOOLS.some((t) => /key|provider|address/i.test(t.name)))
 })
