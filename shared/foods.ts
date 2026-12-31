@@ -84,6 +84,7 @@ const SYNONYMS: Record<string, string> = {
   milch: 'vollmilch frisch', schinken: 'schwein kochschinken', mehl: 'weizen mehl', zucker: 'zucker weiss', salz: 'speisesalz', paprika: 'gemuesepaprika rot',
   moehre: 'karotte moehre', moehren: 'karotte moehre', pfeffer: 'pfeffer schwarz', oel: 'rapsoel', sahne: 'schlagsahne', creme: 'sauerrahm', haehnchenbrust: 'haehnchen brustfilet',
   pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnuesse: 'walnuss', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel', haselnuesse: 'haselnuss',
+  brokkoli: 'broccoli', blattspinat: 'spinat', dose: 'konserve', dosen: 'konserve', 'weisse bohnen': 'gartenbohne',
 }
 
 /** Name of the food shown in lists: "Kaffee (Getränk) mit Milch" stays, but "Feta mind. 45 % Fett i. Tr." becomes "Feta". */
@@ -96,12 +97,20 @@ export function shortName(food: Pick<Food, 'name' | 'source'>, plain = false) {
     .replace(/,\s*$/, '').replace(/,\s*(roh|frisch)$/, '').replace(/\s+roh$/, '').trim()
 }
 
-const STEMS = /(innen|chen|en|er|n|e|s)$/
+/** Synonyms of two words. */
+const PHRASES = Object.entries(SYNONYMS).filter(([from]) => from.includes(' ')).map(([from, to]) => [new RegExp(` ${from} `, 'g'), ` ${to} `] as const)
 
-/** The words of a search, once as typed and once with the BLS words for Austrian and everyday names. */
+/** "Linsen" and "Linse", "rote" and "rot" have the same stem. */
+const stemOf = (word: string) => (word.length > 3 ? word.replace(/(innen|chen|en|er|n|e|s)$/, '') : word)
+
+/** A name word fits a search stem when it starts with it or, for longer stems, has it inside ("Gemüsepaprika"). */
+const fitsWord = (nameWord: string, stem: string) => nameWord.startsWith(stem) || (stem.length > 4 && nameWord.includes(stem))
+
+/** The words of a search, once as typed and once with the BLS words for Austrian and everyday names ("weiße Bohnen" too). */
 function variantsOf(query: string) {
   const typed = simplify(query).split(' ').filter(Boolean)
-  const mapped = typed.flatMap((w) => (SYNONYMS[w] ?? w).split(' '))
+  const phrases = PHRASES.reduce((text, [from, to]) => text.replace(from, to), ` ${typed.join(' ')} `)
+  const mapped = phrases.trim().split(' ').flatMap((w) => (SYNONYMS[w] ?? w).split(' '))
   return mapped.join(' ') === typed.join(' ') ? [typed] : [typed, mapped]
 }
 
@@ -115,22 +124,22 @@ export function scoreFood(food: Food, words: string[]) {
   const nameWords = name.split(' ')
   let score = 0
   for (const [i, word] of words.entries()) {
-    const stem = word.length > 4 ? word.replace(STEMS, '') : word
+    const stem = stemOf(word)
     const at = nameWords.findIndex((w) => w.startsWith(stem))
     if (at < 0) {
       // Inside a compound word ("Gemüsepaprika"): still a match, but a weaker one.
-      if (stem.length > 4 && nameWords.some((w) => w.includes(stem))) score += 12
+      if (nameWords.some((w) => fitsWord(w, stem))) score += 12
       else return 0
       continue
     }
     score += at === 0 ? 30 : at < 2 ? 15 : 8
-    if (nameWords[at] === word || nameWords[at] === stem) score += 10
+    if (stemOf(nameWords[at]) === stem) score += 10
     else if (nameWords[at].length > word.length + 3) score -= 8 // "Paprikaspeckwurst" for "Paprika"
     if (i === 0 && at === 0) score += 20
   }
   if (/\broh\b|\bgetraenk\b/.test(name)) score += 6
   // Basic foods before dishes made of them ("Paprika roh" before "Paprika-Tomaten-Gemüse gedünstet").
-  if (food.source === 'bls' && /^bls:[XYD]/.test(food.id)) score -= 12
+  if (food.source === 'bls' && /^bls:[XYD]/.test(food.id)) score -= 16
   if (/\p{L}-\p{L}/u.test(food.name)) score -= 8 // "Schinken-Käsepastete", "Möhren-Nuss-Kuchen"
   if (/\b(geduenstet|gegart|gebacken|gebraten|frittiert|zubereitet|gekocht|mit)\b/.test(name)) score -= 8
   if (food.source !== 'bls') score += 25 // the household's own products first
@@ -153,13 +162,44 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
   return scored.sort((a, b) => b.score - a.score).slice(0, limit).map((s) => s.food)
 }
 
-/** The single best food for an ingredient name from a recipe ("Zwiebel(n), rote"), or undefined. */
+/** Cooked, fried or canned: then the recipe means the prepared food, else the raw or dry one it weighs. */
+const PREPARED = /\b(gekocht|gegart|gebraten|gegrillt|geduenstet|gebacken|geroestet|dose|dosen|konserve|abgetropft)/
+
+/**
+ * A plain food for an ingredient: an own food, or a BLS food that is no dish or cake (X, Y, D) and not prepared (6th
+ * code letter not 0) and that is named by the ingredient in its first two words, not just in passing
+ * ("Hering in Tomatensauce" is no Tomatensauce).
+ */
+function isPlain(food: Food, words: string[], prepared: boolean) {
+  if (food.source !== 'bls') return true
+  const code = food.id.slice(4)
+  if (/^[XYD]/.test(code) || (!prepared && code[5] !== '0')) return false
+  return simplify(food.name).split(' ').slice(0, 2).some((w) => words.some((word) => fitsWord(w, stemOf(word))))
+}
+
+/**
+ * The single best food for an ingredient name from a recipe ("Zwiebel(n), rote"), or undefined. A plain food wins over
+ * a dish whenever one fits, so words that only describe it may go: "frischer Spinat" is Spinat, "gelbe Linsen" Linsen.
+ * Only when no plain food fits the ingredient names a dish ("Linsensuppe", "Pesto").
+ */
 export function bestFood(name: string, own: Iterable<Food> = []) {
   // "Salz und Pfeffer" is the salt: the first of two things is the one that weighs
-  const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ').split(/\s+(?:und|oder)\s+/)[0]
-  const first = cleaned.split(/[,/]/)[0]
+  const cleaned = name.replace(/\(n\)|\(s\)|\(e\)|\(en\)/g, (m) => m.slice(1, -1)).replace(/[()]/g, ' ').split(/\s+(?:und|oder)\s+/)[0].trim()
+  const first = cleaned.split(/[,/]/)[0].trim()
+  // German nouns are capitalised, the rest describes them ("Kichererbsen aus der Dose"); the last one is the thing itself
+  const nouns = first.split(/\s+/).filter((w) => /^\p{Lu}/u.test(w)).join(' ')
+  const last = (nouns || first).split(/\s+/).filter((w) => !PREPARED.test(simplify(w))).at(-1) ?? ''
+  const prepared = PREPARED.test(simplify(name))
+  let fallback: Food | undefined
   // The "1" of "1/2 ..." is no name, it would match any food with a 1 in it
-  return searchFoods(cleaned, own, 1)[0] ?? (/\p{L}/u.test(first) ? searchFoods(first, own, 1)[0] : undefined)
+  for (const query of new Set([cleaned, nouns, first, last].filter((q) => /\p{L}/u.test(q)))) {
+    const found = searchFoods(query, own, 40)
+    const words = variantsOf(query).flat()
+    const plain = found.find((food) => isPlain(food, words, prepared))
+    if (plain) return plain
+    fallback ??= found[0]
+  }
+  return fallback
 }
 
 /** Typical weight of one piece, for recipes that say "2 Zwiebeln". */
