@@ -9,7 +9,7 @@ import { assertPublic, BlockedAddress, type Net } from './net.ts'
 import { recordsOf } from './households.ts'
 
 /** Settings for one request: the person's connection, and in tests the fake network. */
-export type AiCall = AiSettings & { net?: Net }
+export type AiCall = AiSettings & { net?: Net; signal?: AbortSignal }
 
 /** Removes the key from a provider's text, also parts of six characters or more (some quote it masked or cut). */
 export function redact(text: string, key: string) {
@@ -33,9 +33,10 @@ async function callApi(ai: AiCall, path: string, body: BodyInit, json = true) {
       redirect: 'manual',
       headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
       body,
-      signal: AbortSignal.timeout(90_000),
+      signal: ai.signal ? AbortSignal.any([ai.signal, AbortSignal.timeout(90_000)]) : AbortSignal.timeout(90_000),
     })
   } catch (e) {
+    if (ai.signal?.aborted) throw ai.signal.reason
     if (e instanceof BlockedAddress) throw new AiError(400, 'Diese KI-Adresse geht nicht: nur öffentliche https Adressen.')
     throw new AiError(502, 'Die KI ist gerade nicht erreichbar.')
   }
@@ -53,7 +54,7 @@ export class AiError extends Error {
   }
 }
 
-const chat = (ai: AiCall, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: aiTarget(ai).model, ...body }))
+export const chat = (ai: AiCall, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: aiTarget(ai).model, ...body }))
 
 const fn = (name: string, description: string, properties: object = {}, required: string[] = []) => ({
   type: 'function',

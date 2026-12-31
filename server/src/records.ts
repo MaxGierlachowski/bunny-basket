@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { LEGACY_FOODS } from '../../shared/catalog.ts'
 import { BLS_FOODS } from '../../shared/foods.ts'
 import { isShared, type Kind } from '../../shared/sync.ts'
@@ -36,14 +37,45 @@ export function stampFor(db: Db, userId: string, kind: Kind, id: string) {
   return after > Date.parse(time) ? new Date(after).toISOString() : time
 }
 
+/** A record a server write changed: how it was before (null: did not exist or was deleted) and the time it got. */
+export type Written = { kind: Kind; id: string; before: unknown; after: string }
+
+const journal = new AsyncLocalStorage<Written[]>()
+
+/** Runs fn and lists every record it wrote, for undo. Concurrent runs of other people do not mix in. */
+export async function recording<T>(fn: () => Promise<T> | T) {
+  const written: Written[] = []
+  const result = await journal.run(written, fn)
+  return { result, written }
+}
+
+function write(db: Db, userId: string, kind: Kind, changes: { id: string; deleted?: boolean; data: unknown }[]) {
+  const log = journal.getStore()
+  const stamped = changes.map((c) => ({ kind, ...c, updatedAt: stampFor(db, userId, kind, c.id) }))
+  const before = log ? stamped.map((c) => row(db, userId, kind, c.id) ?? null) : []
+  applyChanges(db, userId, stamped)
+  stamped.forEach((c, i) => {
+    if (!log) return
+    const earlier = log.find((w) => w.kind === kind && w.id === c.id)
+    if (earlier) earlier.after = c.updatedAt
+    else log.push({ kind, id: c.id, before: before[i], after: c.updatedAt })
+  })
+}
+
 /** Writes whole records (the app also always writes the whole record). */
 export function put(db: Db, userId: string, kind: Kind, values: { id: string }[]) {
-  applyChanges(db, userId, values.map((data) => ({ kind, id: data.id, updatedAt: stampFor(db, userId, kind, data.id), data })))
+  write(db, userId, kind, values.map((data) => ({ id: data.id, data })))
 }
 
 /** Deletes records the way the app does: a deleted marker that syncs. */
 export function remove(db: Db, userId: string, kind: Kind, ids: string[]) {
-  applyChanges(db, userId, ids.map((id) => ({ kind, id, updatedAt: stampFor(db, userId, kind, id), deleted: true, data: null })))
+  write(db, userId, kind, ids.map((id) => ({ id, deleted: true, data: null })))
+}
+
+/** Time of the stored record (also deleted ones), to see whether it changed since. */
+export function stampOf(db: Db, userId: string, kind: Kind, id: string) {
+  const found = db.prepare('SELECT updated_at FROM records WHERE scope = ? AND kind = ? AND id = ?').get(scopeOf(db, userId, kind), kind, id) as { updated_at: string } | undefined
+  return found?.updated_at ?? null
 }
 
 const BASE_FOODS = [...LEGACY_FOODS, ...BLS_FOODS]

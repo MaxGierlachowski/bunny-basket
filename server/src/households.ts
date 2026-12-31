@@ -64,6 +64,7 @@ export function deleteUser(db: Db, userId: string) {
   leave(db, userId)
   db.prepare('DELETE FROM records WHERE scope = ?').run(`u:${userId}`)
   db.prepare('DELETE FROM ai_keys WHERE user_id = ?').run(userId)
+  for (const table of ['buddy_messages', 'buddy_state', 'buddy_actions']) db.prepare(`DELETE FROM ${table} WHERE user_id = ?`).run(userId)
   db.prepare('DELETE FROM users WHERE id = ?').run(userId)
 }
 
