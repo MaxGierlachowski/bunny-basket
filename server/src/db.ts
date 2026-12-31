@@ -6,6 +6,7 @@ export type Db = DatabaseSync
 /** Opens the SQLite database in DATA_DIR (":memory:" in tests). Accounts live in Logto, users here are just ids. */
 export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
   const db = openSqlite(dataDir, 'bunny-basket.db')
+  migrateTokens(db)
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
@@ -40,14 +41,29 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       PRIMARY KEY (scope, kind, id)
     );
     CREATE INDEX IF NOT EXISTS records_rev ON records (scope, rev);
-    -- Personal API token for scripts (one per user). Only the SHA-256 is kept, hint is shown in the app.
+    -- Personal tokens, one per user and kind: "list" opens /api/v1 (scripts), "mcp" opens /mcp (AI agents).
+    -- Only the SHA-256 is kept, hint is shown in the app.
     CREATE TABLE IF NOT EXISTS api_tokens (
-      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'list',
       hash TEXT NOT NULL UNIQUE,
       hint TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      last_used_at TEXT
+      last_used_at TEXT,
+      PRIMARY KEY (user_id, kind)
     );
+    -- Recipe pictures set through MCP (images.ts), served without login under an unguessable name.
+    -- Belong to one recipe of one household and go with it.
+    CREATE TABLE IF NOT EXISTS images (
+      id TEXT PRIMARY KEY,
+      household_id TEXT NOT NULL REFERENCES households (id) ON DELETE CASCADE,
+      recipe_id TEXT NOT NULL,
+      type TEXT NOT NULL,
+      data BLOB NOT NULL,
+      size INTEGER NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS images_recipe ON images (household_id, recipe_id);
     -- Support chat (support.ts): the Chatwoot contact of a user, created with the first message.
     CREATE TABLE IF NOT EXISTS support_contacts (
       user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
@@ -55,4 +71,26 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
     );
   `)
   return db
+}
+
+/** Before MCP there was one token per user, all of them for the list. They keep working as kind "list". */
+function migrateTokens(db: Db) {
+  const columns = db.prepare("SELECT name FROM pragma_table_info('api_tokens')").all() as { name: string }[]
+  if (!columns.length || columns.some((c) => c.name === 'kind')) return
+  db.exec(`
+    BEGIN;
+    ALTER TABLE api_tokens RENAME TO api_tokens_old;
+    CREATE TABLE api_tokens (
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      kind TEXT NOT NULL DEFAULT 'list',
+      hash TEXT NOT NULL UNIQUE,
+      hint TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      last_used_at TEXT,
+      PRIMARY KEY (user_id, kind)
+    );
+    INSERT INTO api_tokens (user_id, kind, hash, hint, created_at, last_used_at) SELECT user_id, 'list', hash, hint, created_at, last_used_at FROM api_tokens_old;
+    DROP TABLE api_tokens_old;
+    COMMIT;
+  `)
 }

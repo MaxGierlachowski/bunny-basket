@@ -6,12 +6,13 @@ export type App = ReturnType<typeof createApp>
 
 const issuer = 'https://auth.test/oidc'
 const audience = 'https://api.test/api'
+export const mcpAudience = 'https://api.test/mcp'
 const { publicKey, privateKey } = await generateKeyPair('ES384')
 const keys = createLocalJWKSet({ keys: [{ ...(await exportJWK(publicKey)), alg: 'ES384', kid: 'test' }] })
 
 export function testApp(options: Partial<AppOptions> = {}) {
   const db = openDb(':memory:')
-  const app = createApp(db, { auth: { issuer, audience, keys }, log: false, ...options })
+  const app = createApp(db, { auth: { issuer, audience, mcpAudience, keys }, publicUrl: 'https://api.test', log: false, ...options })
   return { app, db }
 }
 

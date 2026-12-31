@@ -34,3 +34,8 @@ export function sortByRoute(items: ListItem[], route: Department[]): ListItem[] 
 export function routeFromTrip(tickedInOrder: ListItem[]): Department[] {
   return [...new Set(tickedInOrder.map((item) => item.department))]
 }
+
+/** Every department, in the order of the first preset. */
+export const DEPARTMENTS: Department[] = [
+  'obst-gemuese', 'brot', 'feinkost', 'fleisch-fisch', 'kuehlregal', 'eier', 'trocken', 'konserven', 'backen', 'fruehstueck', 'suesses', 'getraenke', 'drogerie', 'tiefkuehl', 'aktion', 'sonstiges',
+]

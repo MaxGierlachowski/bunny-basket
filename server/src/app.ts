@@ -15,12 +15,27 @@ import type { Db } from './db.ts'
 import { createInvite, deleteUser, ensureUser, joinHousehold, members, setName, sync } from './households.ts'
 import { chefkochRecipe, discover } from './chefkoch.ts'
 import { productByBarcode, searchProducts } from './products.ts'
-import { createToken, deleteToken, isApiToken, readList, tokenInfo, userForToken, writeList } from './integration.ts'
+import { createToken, deleteToken, readList, tokenInfo, tokenKind, userForToken, writeList, type TokenKind } from './integration.ts'
+import { readImage } from './images.ts'
+import { challenge, createMcp, metadataPath, originAllowed, protectedResourceMetadata } from './mcp.ts'
+import type { Net } from './net.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from '@mxgi/app-kit/server'
 import { supportRoutes } from './support.ts'
 
-export type AppOptions = { auth: AuthConfig; trustProxy?: boolean; log?: boolean; origins?: string[]; support?: SupportConfig }
+export type AppOptions = {
+  auth: AuthConfig
+  /** Public address of the server (image links, MCP metadata). */
+  publicUrl?: string
+  /** Permissions of the MCP resource in Logto, advertised to agents. */
+  mcpScopes?: string[]
+  trustProxy?: boolean
+  log?: boolean
+  origins?: string[]
+  support?: SupportConfig
+  /** Outgoing requests (tests replace DNS and fetch). */
+  net?: Net
+}
 
 export type Env = { Variables: { userId: string } }
 
@@ -74,6 +89,11 @@ const json = <T extends z.ZodType>(schema: T) =>
 
 export function createApp(db: Db, options: AppOptions) {
   const verify = createVerifier(options.auth)
+  const verifyAgent = createVerifier({ ...options.auth, audience: options.auth.mcpAudience })
+  const publicUrl = (options.publicUrl ?? new URL(options.auth.mcpAudience).origin).replace(/\/+$/, '')
+  const mcpConfig = { publicUrl, resource: options.auth.mcpAudience, issuer: options.auth.issuer, scopes: options.mcpScopes ?? ['bunny-basket'], net: options.net }
+  const mcp = createMcp(db, mcpConfig)
+  const mcpOrigins = [publicUrl, ...DEV_ORIGINS, ...(options.origins ?? [])].map((o) => new URL(o).hostname)
   const apiCalls = new Limiter(240, 60_000)
   const aiCalls = new Limiter(30, 60_000)
   const anonymous = new Limiter(60, 60_000)
@@ -86,8 +106,11 @@ export function createApp(db: Db, options: AppOptions) {
 
   app.get('/api/health', (c) => c.json({ ok: true, db: db.isOpen }))
 
-  /** Bearer token to user id: Logto access tokens for the app, personal API tokens (bb_…) for /api/v1 only. */
-  const authenticate = (lookup: (token: string) => Promise<string | null> | string | null) => async (c: Context<Env>, next: Next) => {
+  /**
+   * Bearer token to user id. /api: Logto access tokens of the app. /api/v1: list tokens (bb_…).
+   * /mcp: Logto access tokens for the MCP resource or MCP tokens (bbm_…). No token opens a route of another kind.
+   */
+  const authenticate = (lookup: (token: string) => Promise<string | null> | string | null, unauthorized?: (c: Context, tokenGiven: boolean) => Response) => async (c: Context<Env>, next: Next) => {
     const token = c.req.header('authorization')?.match(/^Bearer (.+)$/)?.[1]
     const userId = token ? await lookup(token) : null
     if (!userId) {
@@ -95,6 +118,7 @@ export function createApp(db: Db, options: AppOptions) {
       const wait = anonymous.retryAfter(ip)
       anonymous.hit(ip)
       if (wait) return tooMany(c, wait)
+      if (unauthorized) return unauthorized(c, !!token)
       throw new HTTPException(401, { message: 'Unauthorized' })
     }
     const wait = apiCalls.retryAfter(userId)
@@ -104,8 +128,12 @@ export function createApp(db: Db, options: AppOptions) {
     await next()
   }
 
-  const requireUser = authenticate((token) => (isApiToken(token) ? null : verify(token)))
-  const requireApiToken = authenticate((token) => (isApiToken(token) ? userForToken(db, token) : null))
+  const requireUser = authenticate((token) => (tokenKind(token) ? null : verify(token)))
+  const requireApiToken = authenticate((token) => userForToken(db, token, 'list'))
+  const requireAgent = authenticate(
+    (token) => (tokenKind(token) ? userForToken(db, token, 'mcp') : verifyAgent(token)),
+    (c, tokenGiven) => c.json({ error: tokenGiven ? 'invalid_token' : 'Unauthorized' }, 401, { 'WWW-Authenticate': challenge(mcpConfig, tokenGiven) }),
+  )
 
   const limitAi = async (c: Context<Env>, next: Next) => {
     const wait = aiCalls.retryAfter(c.get('userId'))
@@ -133,12 +161,17 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json({ ok: true })
   })
 
-  api.get('/token', (c) => c.json({ token: tokenInfo(db, c.get('userId')) }))
-  api.post('/token', (c) => c.json(createToken(db, c.get('userId'))))
-  api.delete('/token', (c) => {
-    deleteToken(db, c.get('userId'))
-    return c.json({ ok: true })
-  })
+  // Personal tokens: /token for the list API (scripts), /mcp-token for AI agents
+  const tokenRoutes = (path: string, kind: TokenKind) => {
+    api.get(path, (c) => c.json({ token: tokenInfo(db, c.get('userId'), kind) }))
+    api.post(path, (c) => c.json(createToken(db, c.get('userId'), kind)))
+    api.delete(path, (c) => {
+      deleteToken(db, c.get('userId'), kind)
+      return c.json({ ok: true })
+    })
+  }
+  tokenRoutes('/token', 'list')
+  tokenRoutes('/mcp-token', 'mcp')
 
   api.post('/household/invite', (c) => c.json(createInvite(db, ensureUser(db, c.get('userId')))))
   api.post('/household/join', json(schemas.join), (c) => {
@@ -199,6 +232,24 @@ export function createApp(db: Db, options: AppOptions) {
   // v1 first: its routes answer before the app's Logto check on /api/*
   app.route('/api/v1', v1)
   app.route('/api', api)
+
+  // MCP for AI agents. Discovery documents are public, everything else needs a token for the MCP resource.
+  const metadata = (c: Context) => c.json(protectedResourceMetadata(mcpConfig), 200, { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=3600' })
+  app.get(metadataPath(mcpConfig.resource), metadata)
+  app.get('/.well-known/oauth-protected-resource', metadata)
+  app.use('/mcp', async (c, next) => {
+    if (!originAllowed(c.req.header('origin'), mcpOrigins)) return c.json({ error: 'Origin not allowed' }, 403)
+    await next()
+  })
+  app.use('/mcp', bodyLimit({ maxSize: 8 * 1024 * 1024, onError: (c) => c.json({ error: 'Request too large' }, 413) }))
+  app.all('/mcp', requireAgent, (c) => mcp(c.req.raw, c.get('userId')))
+
+  // Recipe pictures stored through MCP: public, but only findable with the 32 random characters of their name
+  app.get('/images/:name', (c) => {
+    const image = readImage(db, c.req.param('name'))
+    if (!image) return c.json({ error: 'Not found' }, 404)
+    return c.body(Buffer.from(image.bytes), 200, { 'Content-Type': image.contentType, 'Cache-Control': 'public, max-age=31536000, immutable', 'Content-Security-Policy': "default-src 'none'" })
+  })
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404))
   app.onError((error, c) => {

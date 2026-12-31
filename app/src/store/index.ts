@@ -5,6 +5,7 @@ import { LEGACY_FOODS, STARTER_RECIPE_IDS } from '@shared/catalog.ts'
 import { BLS_FOODS } from '@shared/foods.ts'
 import type { Kind, SyncRecord, SyncResponse } from '@shared/sync.ts'
 import type { Food, HouseholdSettings, ListItem, LogEntry, Meal, PlanEntry, Profile, Recipe } from '@shared/types.ts'
+import { DEFAULT_HOUSEHOLD, DEFAULT_PROFILE, newId } from '@shared/rules.ts'
 import { storage } from './storage'
 
 type Meta = { updatedAt: string; deleted?: boolean }
@@ -126,7 +127,7 @@ export function useRecipes() {
   return useMemo(() => new Map(alive(rows).map((r) => [r.id, r as Recipe])), [rows])
 }
 
-export const DEFAULT_PROFILE: Profile = { id: 'me', name: '', goalKcal: 2000, macros: { protein: 25, carbs: 45, fat: 30 } }
+export { DEFAULT_PROFILE }
 
 export function useProfile(): Profile {
   const row = useApp((s) => s.profile.me)
@@ -135,7 +136,7 @@ export function useProfile(): Profile {
 
 export function useHousehold(): HouseholdSettings {
   const row = useApp((s) => s.household.settings)
-  return row && !row.deleted ? row : { id: 'settings', store: 'billa' }
+  return row && !row.deleted ? row : DEFAULT_HOUSEHOLD
 }
 
 /** The made up starter recipes of the first version go, unless they are still planned from today on. */
@@ -145,4 +146,4 @@ export function removeStarterRecipes(today: string) {
   for (const id of STARTER_RECIPE_IDS) if (state.recipe[id] && !state.recipe[id].deleted && !planned.has(id)) state.remove('recipe', id)
 }
 
-export const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`
+export { newId }

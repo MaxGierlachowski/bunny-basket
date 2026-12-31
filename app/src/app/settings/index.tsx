@@ -77,6 +77,7 @@ export default function Settings() {
         <ListRow title={t('Buddy und KI')} value={settings.ai.connected ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/ai')} />
         <ListRow title={healthName} value={settings.health ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/health')} />
         <ListRow title={t('API')} sub={t('Einkaufsliste mit Bring oder Keep abgleichen')} onPress={() => router.push('/settings/api')} />
+        <ListRow title={t('KI-Agenten verbinden (MCP)')} sub={t('Claude und andere Agenten')} onPress={() => router.push('/settings/mcp')} />
       </Group>
       <Text className="px-1 pt-2 text-[13px] font-semibold text-ink-2">{t('DARSTELLUNG')}</Text>
       <Segmented<Appearance>

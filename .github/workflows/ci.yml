@@ -63,3 +63,6 @@ jobs:
           curl -sf "$url/api/health" || { docker logs "$api"; exit 1; }
           # Without a Logto token the API refuses.
           test "$(curl -s -o /dev/null -w '%{http_code}' "$url/api/me")" = 401 || { docker logs "$api"; exit 1; }
+          # MCP loads (its SDK is a runtime dependency) and asks for a token pointing to its OAuth metadata.
+          curl -s -D - -o /dev/null -X POST "$url/mcp" | grep -qi '^www-authenticate: Bearer resource_metadata=' || { docker logs "$api"; exit 1; }
+          curl -sf "$url/.well-known/oauth-protected-resource/mcp" > /dev/null || { docker logs "$api"; exit 1; }

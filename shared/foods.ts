@@ -56,6 +56,9 @@ const isLiquid = (code: string, name: string) => code[0] === 'N' || code[0] === 
 /** Water is Bunny Sip's job, it stays out of the search. */
 const SKIP = /^(trinkwasser|mineralwasser|tafelwasser|leitungswasser|quellwasser|heilwasser)/i
 
+/** Water in any form: not a food here, Bunny Sip tracks drinking. */
+export const isWater = (name: string) => SKIP.test(simplify(name)) || /^(wasser|water)\b/.test(simplify(name))
+
 export const BLS_FOODS: Food[] = BLS_TABLE.split('\n').flatMap((line) => {
   const [code, name, kcal, protein, carbs, fat] = line.split(';')
   if (SKIP.test(name)) return []
