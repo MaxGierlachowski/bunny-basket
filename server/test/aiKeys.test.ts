@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { afterEach, test } from 'node:test'
-import { SECRET_ENV, keySecretFromEnv } from '../src/aiKeys.ts'
+import { SECRET_ENV, decrypt, encrypt, keySecretFromEnv } from '../src/aiKeys.ts'
 import { openDb } from '../src/db.ts'
 import type { Net } from '../src/net.ts'
 import { get, post, testApp, token, type App } from './helpers.ts'
@@ -210,4 +210,14 @@ test('removing the key, signing out and deleting the account', async () => {
 
   await del(app, '/api/me', anna)
   assert.equal((db.prepare('SELECT count(*) AS n FROM ai_keys').get() as any).n, 0)
+})
+
+test('a truncated or missing authentication tag is never accepted', () => {
+  const s = secret()
+  const aad = Buffer.from('context')
+  for (const key of ['', KEY]) {
+    const { nonce, ciphertext } = encrypt(s, aad, key)
+    assert.equal(decrypt(s, aad, nonce, ciphertext), key)
+    for (const cut of [1, 4, 8, 15, 16]) assert.equal(decrypt(s, aad, nonce, ciphertext.subarray(0, ciphertext.length - cut)), null, `cut ${cut}`)
+  }
 })

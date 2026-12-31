@@ -39,18 +39,22 @@ type Row = { provider: AiProvider; model: string | null; base_url: string | null
 
 const context = (userId: string, use: AiUse, provider: AiProvider, baseUrl: string | null) => Buffer.from(['bunny-basket/ai-key/v1', userId, use, provider, baseUrl ?? ''].join('\0'))
 
-function encrypt(secret: Buffer, aad: Buffer, key: string) {
+/** Bytes of the GCM authentication tag, at the end of the ciphertext. */
+const TAG = 16
+
+export function encrypt(secret: Buffer, aad: Buffer, key: string) {
   const nonce = randomBytes(12)
-  const cipher = createCipheriv('aes-256-gcm', secret, nonce).setAAD(aad)
+  const cipher = createCipheriv('aes-256-gcm', secret, nonce, { authTagLength: TAG }).setAAD(aad)
   return { nonce, ciphertext: Buffer.concat([cipher.update(key, 'utf8'), cipher.final(), cipher.getAuthTag()]) }
 }
 
-/** The key, or null when it cannot be read (other secret, changed row). */
-function decrypt(secret: Buffer, aad: Buffer, nonce: Uint8Array, ciphertext: Uint8Array) {
+/** The key, or null when it cannot be read (other secret, changed row, cut off tag). */
+export function decrypt(secret: Buffer, aad: Buffer, nonce: Uint8Array, ciphertext: Uint8Array) {
+  if (ciphertext.length < TAG) return null
   try {
     const data = Buffer.from(ciphertext)
-    const decipher = createDecipheriv('aes-256-gcm', secret, nonce).setAAD(aad)
-    decipher.setAuthTag(data.subarray(-16))
+    const decipher = createDecipheriv('aes-256-gcm', secret, nonce, { authTagLength: TAG }).setAAD(aad)
+    decipher.setAuthTag(data.subarray(-TAG))
     return Buffer.concat([decipher.update(data.subarray(0, -16)), decipher.final()]).toString('utf8')
   } catch {
     return null
