@@ -29,7 +29,7 @@ test('adding and planning happen at once and can be undone exactly', async () =>
   fake.chat = once(call('plan_recipe', { recipeId: 'curry', day: '2027-01-02', slot: 'abend', portions: 2 }))
   const reply = await ask(app, anna, 'Plan das Curry für Samstag')
   const action = part(reply, 'action')
-  assert.match(action.label, /Eingeplant: Linsencurry · 2027-01-02 Abend/)
+  assert.match(action.label, /Eingeplant: Linsencurry · Sa., 2. Jänner · Abend/)
   assert.equal((await pull(app, anna, 'plan')).length, 1)
   assert.equal((await pull(app, anna, 'list')).length, 1)
 
@@ -94,7 +94,7 @@ test('replacing a planned meal, a picture from another site and settings need co
     call('set_recipe_image', { id: 'curry', url: 'https://bilder.example/curry.jpg' }),
     call('update_settings', { appearance: 'dark' }),
   )
-  const reply = await ask(app, anna, 'Ersetz die Suppe')
+  const reply = await ask(app, anna, 'Ersetz die Suppe, Bild: https://bilder.example/curry.jpg')
   const asks = reply.parts.filter((p) => p.type === 'confirm') as any[]
   assert.deepEqual(asks.map((p) => p.label.split(':')[0]), ['Geplantes Essen ersetzen', 'Rezeptbild setzen', 'Einstellungen ändern'])
   assert.equal(reply.parts.filter((p) => p.type === 'action').length, 0)
@@ -109,7 +109,7 @@ test('pictures: from the recipe page at once, from elsewhere the person chooses 
   net.pages['https://rezepte.example/bild.jpg'] = jpeg
   await syncRecords(app, anna, [recipe('curry', 'Linsencurry', { source: 'https://rezepte.example/curry' }), recipe('suppe', 'Kürbissuppe')])
   fake.chat = once(call('offer_recipe_images', { recipeId: 'suppe', urls: ['https://a.example/1.jpg', 'https://rezepte.example/bild.jpg'] }))
-  const reply = await ask(app, anna, 'Such ein Bild für die Suppe')
+  const reply = await ask(app, anna, 'Such ein Bild für die Suppe, etwa https://a.example/1.jpg oder https://rezepte.example/bild.jpg')
   const choice = part(reply, 'confirm')
   assert.deepEqual(choice.images, ['https://a.example/1.jpg', 'https://rezepte.example/bild.jpg'])
   assert.equal((await confirm(app, anna, choice.id, { approve: true, choice: 5 })).status, 409, 'only offered pictures')
@@ -117,11 +117,10 @@ test('pictures: from the recipe page at once, from elsewhere the person chooses 
   assert.match((await pull(app, anna, 'recipe')).find((r: any) => r.id === 'suppe').data.image, /^https:\/\/api\.test\/images\//)
 })
 
-test('web search uses the native search of OpenAI, Anthropic and Google and shows the sources', async () => {
+test('web search uses the native search of OpenAI and Anthropic and shows the sources', async () => {
   const cases = {
     openai: { output: [{ type: 'web_search_call', action: { sources: [{ type: 'url', url: 'https://www.billa.at/milch' }] } }, { type: 'message', content: [{ type: 'output_text', text: 'Milch ca. 1,29 € bei Billa (Stand 30.12.2026)', annotations: [{ type: 'url_citation', url: 'https://www.billa.at/milch', title: 'Billa Milch' }] }] }] },
     anthropic: { content: [{ type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'Milch Preis' } }, { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://www.billa.at/milch', title: 'Billa Milch' }] }, { type: 'text', text: 'Milch ca. 1,29 €', citations: [{ type: 'web_search_result_location', url: 'https://www.billa.at/milch', title: 'Billa Milch', cited_text: '1,29' }] }] },
-    google: { candidates: [{ content: { parts: [{ text: 'Milch ca. 1,29 €' }] }, groundingMetadata: { webSearchQueries: ['milch preis billa'], groundingChunks: [{ web: { uri: 'https://www.billa.at/milch', title: 'billa.at' } }] } }] },
   }
   for (const [provider, answer] of Object.entries(cases) as [keyof typeof cases, object][]) {
     const { app, anna, fake } = await buddyApp({ provider })
@@ -134,21 +133,17 @@ test('web search uses the native search of OpenAI, Anthropic and Google and show
     if (provider === 'openai') {
       assert.equal(request.url, 'https://api.openai.com/v1/responses')
       assert.deepEqual(request.body.tools, [{ type: 'web_search' }])
-    } else if (provider === 'anthropic') {
+    } else {
       assert.equal(request.url, 'https://api.anthropic.com/v1/messages')
       assert.equal(request.headers.get('x-api-key'), 'sk-test-0123456789abcdef')
       assert.equal(request.body.tools[0].type, 'web_search_20250305')
-    } else {
-      assert.match(request.url, /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/.+:generateContent$/)
-      assert.deepEqual(request.body.tools, [{ google_search: {} }])
-      assert.deepEqual(sources.queries, ['milch preis billa'])
     }
     // The search query has only what the model put in, the key only goes to the provider
     assert.equal(JSON.stringify(request.body).includes('Milch Preis Billa'), true)
   }
 })
 
-test('a failed search is said plainly to the model; Mistral and own addresses get no web search at all', async () => {
+test('a failed search is said plainly to the model; Google, Mistral and own addresses get no web search at all', async () => {
   const { app, anna, fake } = await buddyApp()
   fake.search = () => ({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'no idea', annotations: [] }] }] })
   fake.chat = once(call('web_search', { query: 'Topfen Preis' }))
@@ -157,7 +152,7 @@ test('a failed search is said plainly to the model; Mistral and own addresses ge
   const result = fake.requests.filter((r) => r.url.endsWith('/chat/completions'))[1].body.messages.at(-1).content
   assert.match(result, /"failed":true.*Do not make up results/)
 
-  for (const provider of ['mistral', 'custom'] as const) {
+  for (const provider of ['google', 'mistral', 'custom'] as const) {
     const other = await buddyApp({ provider })
     other.fake.chat = () => say('Websuche geht mit deinem Anbieter nicht.')
     await ask(other.app, other.anna, 'Such im Web nach Rezepten')

@@ -10,7 +10,7 @@ import { get, post, testApp, token, type App } from './helpers.ts'
  */
 export type Fake = {
   chat: (body: any) => any | Promise<any>
-  pages: Record<string, string | Uint8Array>
+  pages: Record<string, string | Uint8Array | (() => Promise<string>)>
   search: (url: string, body: any) => any
   requests: { url: string; headers: Headers; body: any }[]
 }
@@ -36,7 +36,8 @@ export function fakeNet(fake: Fake): Net {
         return Response.json({ choices: [{ message }] })
       }
       if (/\/responses$|\/v1\/messages$|:generateContent$/.test(href)) return Response.json(fake.search(href, body))
-      const page = fake.pages[href]
+      const entry = fake.pages[href]
+      const page = typeof entry === 'function' ? await entry() : entry
       return page === undefined ? new Response('not found', { status: 404 }) : new Response(page as BodyInit, { headers: { 'content-type': typeof page === 'string' ? 'text/html' : 'image/jpeg' } })
     }) as typeof fetch,
   }
@@ -54,7 +55,7 @@ export async function buddyApp(options: { provider?: AiProvider; db?: Parameters
 export const connect = (app: App, bearer: string, provider: AiProvider = 'openai') =>
   post(app, '/api/ai/connections/buddy', { provider, key: 'sk-test-0123456789abcdef', ...(provider === 'custom' && { baseUrl: 'https://llm.example' }) }, bearer)
 
-export const send = (app: App, bearer: string, text: string, clientId: string = randomUUID()) => post(app, '/api/buddy/messages', { clientId, text, today: '2026-12-31', lang: 'de' }, bearer)
+export const send = (app: App, bearer: string, text: string, clientId: string = randomUUID(), lang: 'de' | 'en' = 'de') => post(app, '/api/buddy/messages', { clientId, text, today: '2026-12-31', lang }, bearer)
 
 export async function messages(app: App, bearer: string, query = '') {
   return (await (await get(app, `/api/buddy/messages${query}`, bearer)).json()) as BuddyPage
@@ -71,8 +72,8 @@ export async function settled(app: App, bearer: string) {
 }
 
 /** Sends and returns Buddy's finished reply. */
-export async function ask(app: App, bearer: string, text: string) {
-  await send(app, bearer, text)
+export async function ask(app: App, bearer: string, text: string, lang: 'de' | 'en' = 'de') {
+  await send(app, bearer, text, randomUUID(), lang)
   return (await settled(app, bearer)).at(-1) as BuddyMessage
 }
 
@@ -81,3 +82,12 @@ export const part = <T extends BuddyMessage['parts'][number]['type']>(m: BuddyMe
 export const recipe = (id: string, name: string, extra: object = {}) => ({ kind: 'recipe', id, updatedAt: new Date().toISOString(), data: { id, name, servings: 2, category: 'alltag', ingredients: [], steps: [], ...extra } })
 
 export const syncRecords = (app: App, bearer: string, changes: object[]) => post(app, '/api/sync', { cursor: 0, changes }, bearer)
+
+/** A gate a fake answer can wait on: open() lets it go on. */
+export function gate() {
+  let open!: () => void
+  const wait = new Promise<void>((r) => (open = r))
+  return { wait, open }
+}
+
+export const record = (kind: string, data: { id: string } & Record<string, unknown>, updatedAt = new Date().toISOString()) => ({ kind, id: data.id, updatedAt, data })
