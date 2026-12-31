@@ -100,17 +100,36 @@ export const latestRev = (db: Db, userId: string) => (db.prepare('SELECT coalesc
 export const since = (db: Db, userId: string, seq: number) =>
   (db.prepare(`SELECT ${COLUMNS} FROM buddy_messages WHERE user_id = ? AND seq > ? ORDER BY seq`).all(userId, seq) as Row[]).map(toMessage)
 
-/** The whole conversation, searched by words (search_history): newest first. */
+/** The whole conversation, searched by words (search_history): newest first. untrusted: built on outside content. */
 export function search(db: Db, userId: string, query: string, limit = 8) {
   const words = simplify(query).split(' ').filter((w) => w.length > 1)
   if (!words.length) return []
-  const rows = db.prepare(`SELECT ${COLUMNS} FROM buddy_messages WHERE user_id = ? AND text != '' ORDER BY seq DESC`).iterate(userId) as Iterable<Row>
-  const found: BuddyMessage[] = []
+  const rows = db.prepare(`SELECT ${COLUMNS}, untrusted FROM buddy_messages WHERE user_id = ? AND text != '' ORDER BY seq DESC`).iterate(userId) as Iterable<Row & { untrusted: number }>
+  const found: (BuddyMessage & { untrusted: boolean })[] = []
   for (const row of rows) {
-    if (words.every((w) => simplify(row.text).includes(w))) found.push(toMessage(row))
+    if (words.every((w) => simplify(row.text).includes(w))) found.push({ ...toMessage(row), untrusted: !!row.untrusted })
     if (found.length >= limit) break
   }
   return found
+}
+
+/** Remembers that an answer read outside content, and the addresses it got to know there (search sources, pages). */
+export function markOutside(db: Db, userId: string, id: string, untrusted: boolean, urls: string[]) {
+  db.prepare('UPDATE buddy_messages SET untrusted = max(untrusted, ?), urls = ? WHERE user_id = ? AND id = ?').run(untrusted ? 1 : 0, JSON.stringify(urls.slice(0, 200)), userId, id)
+}
+
+/** Addresses in a text the person wrote, without trailing punctuation. */
+export const urlsIn = (text: string) => [...text.matchAll(/https:\/\/[^\s<>"'()[\]{}]+/g)].map((m) => m[0].replace(/[.,;:!?]+$/, ''))
+
+/**
+ * Whether an address may be opened: the person wrote it in a message, or an earlier answer got it from a search
+ * source or a page it read. Compared exactly, so the model cannot add data to a known address.
+ */
+export function knownUrl(db: Db, userId: string, url: string) {
+  const written = db.prepare("SELECT text FROM buddy_messages WHERE user_id = ? AND role = 'user' AND instr(text, ?) > 0").all(userId, url) as { text: string }[]
+  if (written.some((m) => urlsIn(m.text).includes(url))) return true
+  const seen = db.prepare('SELECT urls FROM buddy_messages WHERE user_id = ? AND instr(urls, ?) > 0').all(userId, JSON.stringify(url).slice(1, -1)) as { urls: string }[]
+  return seen.some((m) => (JSON.parse(m.urls) as string[]).includes(url))
 }
 
 /** Deletes the whole conversation; a new epoch tells every phone to drop its copy. */

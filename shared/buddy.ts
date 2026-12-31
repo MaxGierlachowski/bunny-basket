@@ -66,12 +66,15 @@ export type LabelValues = Nutrients & { name?: string; brand?: string; unit: 'g'
 export type BuddySource = { url: string; title: string }
 
 /** What a message shows besides its text. Actions and confirmations change state when the person taps them. */
+/** One line of a confirmation, written by the server from the stored input and the current records. */
+export type BuddyDetail = { label: string; from?: string; to?: string }
+
 export type BuddyPart =
   | { type: 'recipes'; recipeIds: string[] }
-  /** queries: Google's search suggestions, shown with its results. */
-  | { type: 'sources'; sources: BuddySource[]; queries?: string[] }
+  | { type: 'sources'; sources: BuddySource[] }
   | { type: 'action'; id: string; label: string; state: 'done' | 'undone' }
-  | { type: 'confirm'; id: string; label: string; images?: string[]; expiresAt: string; state: 'pending' | 'done' | 'declined' | 'expired' | 'failed'; result?: string }
+  /** details: what changes, with old and new value. preview: the full content (a recipe from the web), shown on request. */
+  | { type: 'confirm'; id: string; label: string; details?: BuddyDetail[]; preview?: string; images?: string[]; expiresAt: string; state: 'pending' | 'done' | 'declined' | 'expired' | 'failed'; result?: string }
   | { type: 'notice'; text: string }
 
 /** What Buddy is doing while it answers. */
@@ -100,5 +103,9 @@ export type BuddyPage = { epoch: string; rev: number; messages: BuddyMessage[]; 
 /** Sending: clientId makes a repeated send (lost answer, second tap) return the same message instead of a second one. */
 export type BuddySend = { clientId: string; text: string; today: string; lang?: 'de' | 'en' }
 
-/** Providers whose own API can search the web with the person's key. Mistral and own addresses cannot. */
-export const searchesWeb = (ai: Pick<AiSettings, 'provider' | 'baseUrl'>) => ['openai', 'anthropic', 'google'].includes(ai.provider ?? 'openai') && !ai.baseUrl
+/**
+ * Providers whose own API can search the web with the person's key. Mistral and own addresses cannot. Google can, but
+ * its terms require grounded results to be shown unchanged together with its search suggestions; Buddy hands search
+ * results to the chat model, which rewrites them, so Google gets no web search.
+ */
+export const searchesWeb = (ai: Pick<AiSettings, 'provider' | 'baseUrl'>) => ['openai', 'anthropic'].includes(ai.provider ?? 'openai') && !ai.baseUrl

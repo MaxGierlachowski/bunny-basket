@@ -5,6 +5,7 @@ import { isShared, type Kind } from '../../shared/sync.ts'
 import type { Food } from '../../shared/types.ts'
 import type { Db } from './db.ts'
 import { applyChanges, ensureUser } from './households.ts'
+import { assertLive } from './live.ts'
 
 /** Server side writes (API tokens, MCP tools). They reach the app with its next sync, like any other change. */
 
@@ -50,6 +51,7 @@ export async function recording<T>(fn: () => Promise<T> | T) {
 }
 
 function write(db: Db, userId: string, kind: Kind, changes: { id: string; deleted?: boolean; data: unknown }[]) {
+  assertLive()
   const log = journal.getStore()
   const stamped = changes.map((c) => ({ kind, ...c, updatedAt: stampFor(db, userId, kind, c.id) }))
   const before = log ? stamped.map((c) => row(db, userId, kind, c.id) ?? null) : []
@@ -83,4 +85,10 @@ const BASE_FOODS = [...LEGACY_FOODS, ...BLS_FOODS]
 /** The food database (BLS) plus the household's own and scanned foods, as in the app. */
 export function foodMap(db: Db, userId: string) {
   return new Map<string, Food>([...BASE_FOODS, ...rows<Food>(db, userId, 'food')].map((f) => [f.id, f]))
+}
+
+/** Everyone who wrote the record, or null when it was written before that was kept. */
+export function writersOf(db: Db, userId: string, kind: Kind, id: string) {
+  const found = db.prepare('SELECT writers FROM records WHERE scope = ? AND kind = ? AND id = ?').get(scopeOf(db, userId, kind), kind, id) as { writers: string | null } | undefined
+  return found?.writers ? (JSON.parse(found.writers) as string[]) : null
 }

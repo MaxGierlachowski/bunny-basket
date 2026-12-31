@@ -8,7 +8,7 @@ import type { Net } from '../net.ts'
 import { viennaToday } from '../tools/common.ts'
 import { confirm, undo } from './actions.ts'
 import { after, byClientId, byId, changes, clear, failUnfinished, latestRev, page, sendTurn, state, update } from './history.ts'
-import { createRunner } from './run.ts'
+import type { Runner } from './run.ts'
 
 /** /api/buddy: the chat. Every route works on the signed-in person's own conversation only. */
 
@@ -27,12 +27,12 @@ const schemas = {
   confirm: z.strictObject({ approve: z.boolean(), choice: z.number().int().min(0).max(5).optional() }),
 }
 
-export type BuddyOptions = { db: Db; net?: Net; publicUrl: string; aiFor: (userId: string) => AiSettings; limitAi: MiddlewareHandler<Env> }
+export type BuddyOptions = { db: Db; net?: Net; publicUrl: string; aiFor: (userId: string) => AiSettings; limitAi: MiddlewareHandler<Env>; runner: Runner }
 
-export function buddyRoutes({ db, net, publicUrl, aiFor, limitAi }: BuddyOptions) {
+export function buddyRoutes({ db, net, publicUrl, aiFor, limitAi, runner }: BuddyOptions) {
   // Nothing runs after a restart: unfinished answers show as failed with a retry
   failUnfinished(db)
-  const { start, stop, isRunning } = createRunner({ db, net, publicUrl, aiFor })
+  const { start, stop, isRunning } = runner
   const routes = new Hono<Env>()
 
   const pageOf = (userId: string, body: Pick<BuddyPage, 'messages' | 'more'> & { rev?: number }): BuddyPage => {

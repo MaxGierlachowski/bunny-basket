@@ -38,6 +38,7 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       updated_at TEXT NOT NULL,
       deleted INTEGER NOT NULL DEFAULT 0,
       rev INTEGER NOT NULL,
+      writers TEXT,
       PRIMARY KEY (scope, kind, id)
     );
     CREATE INDEX IF NOT EXISTS records_rev ON records (scope, rev);
@@ -98,6 +99,9 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       activity TEXT,
       created_at TEXT NOT NULL,
       rev INTEGER NOT NULL,
+      -- The answer read content from outside (web, other people's records), and the addresses it got to know there
+      untrusted INTEGER NOT NULL DEFAULT 0,
+      urls TEXT NOT NULL DEFAULT '[]',
       UNIQUE (user_id, seq),
       UNIQUE (user_id, client_id)
     );
@@ -124,7 +128,16 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       created_at TEXT NOT NULL
     );
   `)
+  addColumn(db, 'records', 'writers', 'TEXT')
+  addColumn(db, 'buddy_messages', 'untrusted', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'buddy_messages', 'urls', "TEXT NOT NULL DEFAULT '[]'")
   return db
+}
+
+/** Columns added after a table was first created. Older records have no writers: nobody knows who wrote them. */
+function addColumn(db: Db, table: string, column: string, type: string) {
+  const columns = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]
+  if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
 }
 
 /** Before MCP there was one token per user, all of them for the list. They keep working as kind "list". */

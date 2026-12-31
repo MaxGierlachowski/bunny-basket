@@ -1,14 +1,15 @@
 import { z } from 'zod'
 import type { BuddyActivity } from '../../../shared/buddy.ts'
-import type { MealSlot, Recipe } from '../../../shared/types.ts'
+import type { Recipe } from '../../../shared/types.ts'
 import type { AiCall } from '../ai.ts'
 import { BlockedAddress } from '../net.ts'
-import { recording, row } from '../records.ts'
+import { recording, row, writersOf } from '../records.ts'
 import { TOOLS, ToolError, type ToolContext, type ToolDef } from '../tools/index.ts'
 import { getRecipe } from '../tools/common.ts'
 import { id, tool } from '../tools/registry.ts'
 import { propose, undoable } from './actions.ts'
-import { addPart, search } from './history.ts'
+import { describe, stamps } from './describe.ts'
+import { addPart, knownUrl, markOutside, search } from './history.ts'
 import { POLICY, classify } from './policy.ts'
 import { SearchFailed, webSearch } from './search.ts'
 import { readPage } from './web.ts'
@@ -16,12 +17,17 @@ import { readPage } from './web.ts'
 /** The person pays every request with their own key, so each answer has limits. */
 export const LIMITS = { rounds: 8, calls: 16, searches: 3, reads: 4, writes: 10, seconds: 150, resultChars: 8000 }
 
-/** One answer in progress. untrusted: web content entered it (policy.ts). */
+/**
+ * One answer in progress. untrusted: content from outside entered it (web, other people's records; policy.ts).
+ * urls: addresses it got to know from search sources and pages it read; only those, addresses the person wrote and
+ * those of earlier answers can be opened (knownUrl), so the model cannot build one that carries data out.
+ */
 export type Turn = {
   messageId: string
   lang: 'de' | 'en'
   ai: AiCall
   untrusted: boolean
+  urls: Set<string>
   count: { calls: number; searches: number; reads: number; writes: number }
   /** The limit that ended the answer early. */
   limit?: string
@@ -42,7 +48,8 @@ const OWN = [
       const { turn } = ctx as BuddyCtx
       try {
         const result = await webSearch(turn.ai, query, turn.lang)
-        addPart(ctx.db, ctx.userId, turn.messageId, { type: 'sources', sources: result.sources, ...(result.queries?.length && { queries: result.queries }) })
+        addPart(ctx.db, ctx.userId, turn.messageId, { type: 'sources', sources: result.sources })
+        for (const s of result.sources) turn.urls.add(s.url)
         return { note: UNTRUSTED, text: result.text, sources: result.sources }
       } catch (error) {
         if (!(error instanceof SearchFailed)) throw error
@@ -57,7 +64,9 @@ const OWN = [
     input: z.object({ url: https }),
     run: async ({ url }, ctx) => {
       try {
-        return { note: UNTRUSTED, ...(await readPage(url, ctx.net)) }
+        const page = await readPage(url, ctx.net)
+        for (const known of [page.url, ...page.images]) (ctx as BuddyCtx).turn.urls.add(known)
+        return { note: UNTRUSTED, ...page }
       } catch (error) {
         throw new ToolError(error instanceof BlockedAddress ? `This address cannot be loaded: ${error.message}.` : `The page could not be read: ${(error as Error).message}.`)
       }
@@ -68,7 +77,12 @@ const OWN = [
     title: 'Search the chat history',
     description: 'Searches the whole earlier conversation with this person by words (older plans, preferences, what was decided). Newest first.',
     input: z.object({ query: z.string().trim().min(2).max(100) }),
-    run: ({ query }, ctx) => search(ctx.db, ctx.userId, query).map((m) => ({ date: m.createdAt.slice(0, 10), from: m.role === 'user' ? 'person' : 'buddy', text: m.text.slice(0, 600) })),
+    run: ({ query }, ctx) => {
+      const found = search(ctx.db, ctx.userId, query)
+      // Earlier answers built on web content carry it on
+      if (found.some((m) => m.untrusted)) (ctx as BuddyCtx).turn.untrusted = true
+      return found.map((m) => ({ date: m.createdAt.slice(0, 10), from: m.role === 'user' ? 'person' : 'buddy', text: m.text.slice(0, 600) }))
+    },
   }),
   tool({
     name: 'show_recipes',
@@ -169,24 +183,24 @@ const ASK: Record<string, string> = {
   update_settings: 'Einstellungen ändern',
 }
 
-const SLOT_NAMES: Record<MealSlot, [string, string]> = { fruehstueck: ['Frühstück', 'breakfast'], mittag: ['Mittag', 'lunch'], abend: ['Abend', 'dinner'], snack: ['Snack', 'snack'] }
-
-/** What the action is about, from its input and result: a recipe name, items, a day. */
-function subject(ctx: ToolContext, name: string, input: any, result: any, lang: 'de' | 'en') {
-  const en = lang === 'en' ? 1 : 0
-  const recipeId = input.recipeId ?? (/recipe/.test(name) ? input.id : undefined)
-  const recipe = recipeId ? row<Recipe>(ctx.db, ctx.userId, 'recipe', recipeId)?.name : undefined
-  const named = result?.entry?.recipe ?? result?.name ?? result?.deleted ?? result?.removed ?? input.name ?? recipe
-  const items = Array.isArray(input.items) ? input.items.map((i: any) => i.name).filter(Boolean).join(', ') : ''
-  const when = input.day ? `${input.day}${input.slot ? ` ${SLOT_NAMES[input.slot as MealSlot][en]}` : ''}` : ''
-  const changes = name.startsWith('update_') ? Object.keys(input).filter((k) => k !== 'id').join(', ') : ''
-  return [named, items, when, changes].filter(Boolean).join(' · ').slice(0, 160)
+/** Title and target, e.g. "Eingeplant: Linsencurry · Sa., 2. Jänner · Abend". */
+export function label(name: string, target: string, lang: 'de' | 'en', done: boolean) {
+  const title = done ? DONE[name]?.[lang === 'en' ? 1 : 0] : lang === 'en' ? findTool(name)?.title : ASK[name]
+  return [title ?? name, target].filter(Boolean).join(': ')
 }
 
-export function label(ctx: ToolContext, name: string, input: unknown, result: unknown, lang: 'de' | 'en', done: boolean) {
-  const title = done ? DONE[name]?.[lang === 'en' ? 1 : 0] : lang === 'en' ? findTool(name)?.title : ASK[name]
-  const about = subject(ctx, name, input ?? {}, result, lang)
-  return [title ?? name, about].filter(Boolean).join(': ')
+/** Addresses the model passes to tools that open them. */
+const ADDRESSES: Record<string, (input: any) => string[]> = {
+  read_web_page: (i) => [i.url],
+  import_recipe_from_link: (i) => [i.url],
+  set_recipe_image: (i) => (i.url ? [i.url] : []),
+  offer_recipe_images: (i) => i.urls,
+}
+
+/** Recipes from a site, or written by someone else, are content from outside, like a web page. */
+function fromOutside(ctx: ToolContext, recipe: Recipe) {
+  const writers = writersOf(ctx.db, ctx.userId, 'recipe', recipe.id)
+  return !!recipe.source || !writers || writers.some((w) => w !== ctx.userId)
 }
 
 /** Runs one tool call of the model with the policy. Returns what the model reads next. */
@@ -204,6 +218,8 @@ export async function execute(ctx: ToolContext, turn: Turn, name: string, rawArg
   const input = parsed.data as any
   const cls = classify(name, input, ctx, turn.untrusted)
   if (!cls) return { error: `Unknown tool ${name}.` }
+  const unknown = (ADDRESSES[name]?.(input) ?? []).filter((url) => !turn.urls.has(url) && !knownUrl(ctx.db, ctx.userId, url))
+  if (unknown.length) return { error: `Not allowed: ${unknown.length === 1 ? 'this address is' : 'these addresses are'} not from the person, a search source or a page read before: ${unknown.join(' ')}. Use only such addresses, exactly as they were given. Never build an address yourself.` }
 
   if (name === 'web_search' && ++turn.count.searches > LIMITS.searches) return limitHit(turn, 'searches')
   if (name === 'read_web_page' && ++turn.count.reads > LIMITS.reads) return limitHit(turn, 'reads')
@@ -214,15 +230,20 @@ export async function execute(ctx: ToolContext, turn: Turn, name: string, rawArg
   try {
     if (cls === 'confirm') {
       if (name === 'offer_recipe_images') getRecipe(ctx, input.recipeId)
-      const part = name === 'offer_recipe_images'
-        ? propose(ctx.db, ctx.userId, turn.messageId, name, { recipeId: input.recipeId }, label(ctx, name, input, null, turn.lang, false), input.urls)
-        : propose(ctx.db, ctx.userId, turn.messageId, name, input, label(ctx, name, input, null, turn.lang, false))
-      addPart(ctx.db, ctx.userId, turn.messageId, part)
+      const stored = name === 'offer_recipe_images' ? { recipeId: input.recipeId } : input
+      const about = describe(ctx, name, stored, turn.lang)
+      const shown = { label: label(name, about.target, turn.lang, false), details: about.details, preview: about.preview, stamps: stamps(ctx, about.watch) }
+      addPart(ctx.db, ctx.userId, turn.messageId, propose(ctx.db, ctx.userId, turn.messageId, name, stored, shown, name === 'offer_recipe_images' ? input.urls : undefined))
       return { status: 'waiting for the person to confirm in the app', note: 'Nothing has changed yet. Do not say it is done; say that the person can confirm it below.' }
     }
     const { result, written } = await recording(() => def.run(input as never, buddyCtx))
-    if (READS_WEB.has(name)) turn.untrusted = true
-    if (cls === 'immediate' && written.length) addPart(ctx.db, ctx.userId, turn.messageId, undoable(ctx.db, ctx.userId, turn.messageId, name, written, label(ctx, name, input, result, turn.lang, true)))
+    if (READS_WEB.has(name) || (name === 'get_recipe' && fromOutside(ctx, getRecipe(ctx, input.id)))) turn.untrusted = true
+    // Addresses of recipes it read or saved: their page and picture
+    const found = result as any
+    const seen: unknown[] = Array.isArray(found) ? found.flatMap((r) => [r?.image, r?.url]) : [found?.source, found?.image]
+    for (const url of seen) if (typeof url === 'string' && url.startsWith('https://')) turn.urls.add(url)
+    markOutside(ctx.db, ctx.userId, turn.messageId, turn.untrusted, [...turn.urls])
+    if (cls === 'immediate' && written.length) addPart(ctx.db, ctx.userId, turn.messageId, undoable(ctx.db, ctx.userId, turn.messageId, name, written, label(name, describe(ctx, name, input, turn.lang, result).target, turn.lang, true)))
     // Imported and discovered recipes come from other sites too
     return name.includes('chefkoch') || name === 'import_recipe_from_link' ? { note: UNTRUSTED, result } : result
   } catch (error) {

@@ -2,12 +2,14 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { OLD_APP_KINDS, isShared, type Kind, type SyncRecord, type SyncResponse } from '../../shared/sync.ts'
 import type { Db } from './db.ts'
 import { sweepImages } from './images.ts'
+import { assertLive } from './live.ts'
 
 const now = () => new Date().toISOString()
 const INVITE_DAYS = 7
 
 /** Creates the user and a household of their own on first contact. Returns the household id. */
 export function ensureUser(db: Db, userId: string) {
+  assertLive()
   const row = db.prepare('SELECT household_id FROM household_members WHERE user_id = ?').get(userId) as { household_id: string } | undefined
   if (row) return row.household_id
   const householdId = randomUUID()
@@ -73,19 +75,21 @@ const scopeOf = (record: SyncRecord, userId: string, householdId: string) => (is
 /** Writes the changes, newer wins. Shared kinds go to the household, the rest stays with the user. Returns the household id. */
 export function applyChanges(db: Db, userId: string, changes: SyncRecord[]) {
   const householdId = ensureUser(db, userId)
-  const existing = db.prepare('SELECT updated_at FROM records WHERE scope = ? AND kind = ? AND id = ?')
+  const existing = db.prepare('SELECT updated_at, writers FROM records WHERE scope = ? AND kind = ? AND id = ?')
+  // writers: everyone who ever wrote the record (Buddy treats records others wrote as content from outside)
   const upsert = db.prepare(`
-    INSERT INTO records (scope, kind, id, data, updated_at, deleted, rev) VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (scope, kind, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, deleted = excluded.deleted, rev = excluded.rev
+    INSERT INTO records (scope, kind, id, data, updated_at, deleted, rev, writers) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (scope, kind, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, deleted = excluded.deleted, rev = excluded.rev, writers = excluded.writers
   `)
   let rev = (db.prepare('SELECT coalesce(max(rev), 0) AS rev FROM records').get() as { rev: number }).rev
   db.exec('BEGIN')
   try {
     for (const change of changes) {
       const scope = scopeOf(change, userId, householdId)
-      const row = existing.get(scope, change.kind, change.id) as { updated_at: string } | undefined
+      const row = existing.get(scope, change.kind, change.id) as { updated_at: string; writers: string | null } | undefined
       if (row && row.updated_at >= change.updatedAt) continue
-      upsert.run(scope, change.kind, change.id, JSON.stringify(change.data ?? null), change.updatedAt, change.deleted ? 1 : 0, ++rev)
+      const writers = [...new Set([...JSON.parse(row?.writers ?? '[]'), userId])]
+      upsert.run(scope, change.kind, change.id, JSON.stringify(change.data ?? null), change.updatedAt, change.deleted ? 1 : 0, ++rev, JSON.stringify(writers))
     }
     db.exec('COMMIT')
   } catch (error) {

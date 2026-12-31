@@ -3,11 +3,11 @@ import { redact, type AiCall } from '../ai.ts'
 
 /**
  * Web search with the person's own key, through the provider's native search. Their OpenAI compatible chat endpoints
- * do not search (OpenAI: Responses API only; Anthropic and Google document only function tools there), so this is a
- * separate request to the provider's own API. Mistral and own addresses cannot search: searchesWeb() is false.
+ * do not search (OpenAI: Responses API only; Anthropic documents only function tools there), so this is a separate
+ * request to the provider's own API. Mistral, Google and own addresses get no search: searchesWeb() is false.
  */
 
-export type SearchResult = { text: string; sources: BuddySource[]; queries?: string[] }
+export type SearchResult = { text: string; sources: BuddySource[] }
 
 export class SearchFailed extends Error {}
 
@@ -68,20 +68,7 @@ async function anthropic(ai: AiCall, query: string, lang: 'de' | 'en'): Promise<
   return { text: texts.map((b) => b.text).join(''), sources: unique([...cited, ...results]) }
 }
 
-/** Gemini generateContent with Google Search grounding. Google asks to show the search suggestions with the results. */
-async function google(ai: AiCall, query: string, lang: 'de' | 'en'): Promise<SearchResult> {
-  const model = encodeURIComponent(aiTarget(ai).model.replace(/^models\//, ''))
-  const data = await post(ai, `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { 'x-goog-api-key': ai.key }, {
-    contents: [{ role: 'user', parts: [{ text: prompt(query, lang) }] }],
-    tools: [{ google_search: {} }],
-  })
-  const candidate = data?.candidates?.[0]
-  const meta = candidate?.groundingMetadata ?? {}
-  const sources = (meta.groundingChunks ?? []).map((c: any) => ({ url: c.web?.uri, title: c.web?.title }))
-  return { text: (candidate?.content?.parts ?? []).map((p: any) => p.text ?? '').join(''), sources: unique(sources), queries: (meta.webSearchQueries ?? []).slice(0, 5) }
-}
-
-const SEARCH = { openai, anthropic, google } as const
+const SEARCH = { openai, anthropic } as const
 
 /** Searches with the person's provider. Throws SearchFailed when it cannot or found nothing to cite. */
 export async function webSearch(ai: AiCall, query: string, lang: 'de' | 'en'): Promise<SearchResult> {
