@@ -72,6 +72,7 @@ Verglichen mit jedem Screen der App:
 | --- | --- |
 | Konto löschen, anderem Haushalt beitreten | Absichtlich nicht: zu folgenreich für einen Agenten |
 | Buddy, Foto schätzen, Etikett lesen | Laufen mit dem KI-Schlüssel der Person oder auf dem Handy. Der Agent ist selbst eine KI: er kann schätzen und `log_estimate` nutzen |
+| Buddys Verlauf | Gehört nur der Person in der App. Ein Agent liest und ändert ihn nicht |
 | KI-Schlüssel, Anbieter und Adresse | Absichtlich nicht: Ein Agent kann einen Schlüssel weder lesen noch setzen oder entfernen und Anbieter oder Adresse nicht ändern. `get_settings` zeigt nur, ob ein Schlüssel gespeichert ist und bei welchem Anbieter |
 | Kochmodus, Teilen, Scanner, Onboarding, Demo | Reine Bedienung am Handy, die Daten dahinter gibt es als Tools |
 | API- und MCP-Token, Support Chat, Feedback, Updates | Verwaltung der App selbst |

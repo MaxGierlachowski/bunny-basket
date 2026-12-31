@@ -1,10 +1,39 @@
 import { Fragment } from 'react'
-import { Text, View } from 'react-native'
+import { Linking, Text, View } from 'react-native'
+import { dialog } from '@/lib/dialog'
+import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
-/** **bold**, *italic* and `code` inside a line. */
+const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname
+  } catch {
+    return null
+  }
+}
+
+/** A link shows the site it really goes to, and opens only after the full address was shown. */
+function Link({ label, url }: { label: string; url: string }) {
+  const host = hostOf(url)
+  if (!host) return <>{label}</>
+  const open = () => dialog(t('Link öffnen?'), url, [{ text: t('Abbrechen'), style: 'cancel' }, { text: t('Öffnen'), onPress: () => void Linking.openURL(url) }])
+  return (
+    <Text accessibilityRole="link" onPress={open} className="text-primary underline">
+      {label === url ? host : label}
+      {label === url ? null : <Text className="text-ink-2 no-underline">{` (${host})`}</Text>}
+    </Text>
+  )
+}
+
+/** **bold**, *italic*, `code` and links inside a line. */
 function Inline({ text }: { text: string }) {
-  return text.split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`)/g).map((part, i) => {
+  return text.split(/(\[[^\]]+\]\(https?:\/\/[^)\s]+\)|https?:\/\/[^\s<>()]+|\*\*[^*]+\*\*|\*[^*\s][^*]*\*|_[^_\s][^_]*_|`[^`]+`)/g).map((part, i) => {
+    const link = /^\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)$/.exec(part)
+    if (link) return <Link key={i} label={link[1]} url={link[2]} />
+    if (/^https?:\/\//.test(part)) {
+      const url = part.replace(/[.,;:!?]+$/, '')
+      return <Fragment key={i}><Link label={url} url={url} />{part.slice(url.length)}</Fragment>
+    }
     if (/^\*\*.+\*\*$/.test(part)) return <Text key={i} className="font-semibold">{part.slice(2, -2)}</Text>
     if (/^[*_].+[*_]$/.test(part)) return <Text key={i} className="italic">{part.slice(1, -1)}</Text>
     if (/^`.+`$/.test(part)) return <Text key={i} className="font-mono">{part.slice(1, -1)}</Text>
@@ -13,7 +42,7 @@ function Inline({ text }: { text: string }) {
 }
 
 /**
- * The bit of Markdown Buddy writes: headings, lists, numbered steps, bold, italic, code and paragraphs.
+ * The bit of Markdown Buddy writes: headings, lists, numbered steps, bold, italic, code, links and paragraphs.
  * Small on purpose, so no library is needed.
  */
 export function Markdown({ text, className }: { text: string; className?: string }) {

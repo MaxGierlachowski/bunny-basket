@@ -38,6 +38,7 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       updated_at TEXT NOT NULL,
       deleted INTEGER NOT NULL DEFAULT 0,
       rev INTEGER NOT NULL,
+      writers TEXT,
       PRIMARY KEY (scope, kind, id)
     );
     CREATE INDEX IF NOT EXISTS records_rev ON records (scope, rev);
@@ -83,8 +84,60 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       updated_at TEXT NOT NULL,
       PRIMARY KEY (user_id, purpose)
     );
+    -- Buddy's chat (buddy/history.ts): one endless conversation per person, never shared with the household.
+    -- seq is the order (given by the server, so two phones cannot mix it up), rev grows with every change (pull cursor).
+    -- parts: widgets, sources, actions and confirmations as JSON. status: done, queued, running, failed, stopped.
+    CREATE TABLE IF NOT EXISTS buddy_messages (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      seq INTEGER NOT NULL,
+      client_id TEXT,
+      role TEXT NOT NULL,
+      text TEXT NOT NULL DEFAULT '',
+      parts TEXT NOT NULL DEFAULT '[]',
+      status TEXT NOT NULL DEFAULT 'done',
+      activity TEXT,
+      created_at TEXT NOT NULL,
+      rev INTEGER NOT NULL,
+      -- The answer read content from outside (web, other people's records), and the addresses it got to know there
+      untrusted INTEGER NOT NULL DEFAULT 0,
+      urls TEXT NOT NULL DEFAULT '[]',
+      UNIQUE (user_id, seq),
+      UNIQUE (user_id, client_id)
+    );
+    CREATE INDEX IF NOT EXISTS buddy_messages_rev ON buddy_messages (user_id, rev);
+    -- The running summary the model gets instead of old messages. epoch changes when the history is deleted.
+    CREATE TABLE IF NOT EXISTS buddy_state (
+      user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+      epoch TEXT NOT NULL,
+      summary TEXT NOT NULL DEFAULT '',
+      summary_seq INTEGER NOT NULL DEFAULT 0
+    );
+    -- What Buddy did (undo: the records before and the time it wrote them) or waits to do (confirm: the exact input).
+    CREATE TABLE IF NOT EXISTS buddy_actions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      message_id TEXT NOT NULL,
+      kind TEXT NOT NULL,
+      tool TEXT NOT NULL,
+      input TEXT NOT NULL DEFAULT '{}',
+      options TEXT,
+      changes TEXT,
+      expires_at TEXT,
+      used_at TEXT,
+      created_at TEXT NOT NULL
+    );
   `)
+  addColumn(db, 'records', 'writers', 'TEXT')
+  addColumn(db, 'buddy_messages', 'untrusted', 'INTEGER NOT NULL DEFAULT 0')
+  addColumn(db, 'buddy_messages', 'urls', "TEXT NOT NULL DEFAULT '[]'")
   return db
+}
+
+/** Columns added after a table was first created. Older records have no writers: nobody knows who wrote them. */
+function addColumn(db: Db, table: string, column: string, type: string) {
+  const columns = db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]
+  if (!columns.some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`)
 }
 
 /** Before MCP there was one token per user, all of them for the list. They keep working as kind "list". */

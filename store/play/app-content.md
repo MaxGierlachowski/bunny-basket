@@ -27,4 +27,8 @@
   gespeichert, nicht geteilt). Ein eigener KI-Schlüssel (optional) wird verschlüsselt mit dem Konto gespeichert und nur an
   den von der Person gewählten KI-Anbieter geschickt; in der Datensicherheit unter „Sonstige Nutzerinhalte“ mitgemeint,
   nicht geteilt, mit dem Konto gelöscht. Text in site/privacy.html: der Betreiber könnte ihn technisch entschlüsseln.
+  Ab dem Build mit Buddy als Chat: „Andere In-App-Nachrichten“ auch für Buddys Verlauf (optional; App-Funktionen,
+  gespeichert, nicht geteilt, löschbar, mit dem Konto gelöscht). Die letzten Nachrichten, eine Zusammenfassung und
+  Websuchen gehen mit dem eigenen Schlüssel an den von der Person gewählten KI-Anbieter; das veranlasst die Person
+  selbst und zählt bei Google nicht als Teilen.
 - Kategorie: Essen & Trinken

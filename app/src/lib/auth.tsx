@@ -6,6 +6,7 @@ import { hydrated } from '@/store/hydrated'
 import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
+import { bindChat, forgetChat, useChat } from './buddyChat'
 import { useSupport } from './support'
 import { startAutoSync } from './sync'
 
@@ -41,11 +42,12 @@ function Bridge({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!isAuthenticated || demo) return
     let stop: (() => void) | undefined
-    Promise.all([getIdTokenClaims(), hydrated(useApp), hydrated(useSettings)])
+    Promise.all([getIdTokenClaims(), hydrated(useApp), hydrated(useSettings), hydrated(useChat)])
       .then(([c]) => {
         setClaims(c)
-        // After both stores loaded: data of the previous account on this phone goes (store/settings.ts).
+        // After the stores loaded: data of the previous account on this phone goes (store/settings.ts, Buddy's chat).
         useApp.getState().signedIn(c.sub)
+        bindChat(c.sub)
         stop = startAutoSync()
       })
       .catch(() => undefined)
@@ -66,6 +68,7 @@ function Bridge({ children }: { children: ReactNode }) {
         useApp.getState().reset()
         await forgetAccountOnDevice()
         useSupport.setState({ messages: [] })
+        forgetChat()
       },
     }),
     [isInitialized, isAuthenticated, demo, claims, signIn, signOut],
