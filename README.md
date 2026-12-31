@@ -26,7 +26,8 @@
 - **Einkaufsliste:** sortiert nach dem Laufweg österreichischer Supermärkte, lernt die eigene Filiale beim Abhaken
 - **Kalorien:** Barcode, Rezept oder feste Mahlzeit loggen, auf Wunsch mit Health Connect
 - **Haushalt:** Rezepte, Plan und Liste teilen, Tagebuch und Ziel bleiben privat
-- **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel
+- **Buddy:** KI Helfer auf Wunsch, mit eigenem Schlüssel, verschlüsselt im Konto gespeichert
+- **Einstellungen im Konto:** Darstellung, Erinnerungen und KI kommen auf einem neuen Handy mit
 - **KI-Agenten:** Claude und andere Agenten per [MCP](docs/mcp.md) verbinden
 
 Trinken trackt die Schwester App [Bunny Sip](https://github.com/MaxGierlachowski/bunny-sip).
@@ -81,6 +82,22 @@ Du brauchst einen Server mit Docker und eine [Logto](https://logto.io) Instanz f
 4. Für KI-Agenten (MCP) `PUBLIC_URL` setzen und in Logto eine zweite API Ressource `https://basket.example.com/mcp` mit einer Berechtigung `bunny-basket` und eine „Dynamic app“ anlegen. `MCP_RESOURCE` und `MCP_SCOPES` nur setzen, wenn sie davon abweichen ([MCP](docs/mcp.md#selbst-betreiben)).
 
 Die Daten liegen im Volume `/data`, auch die Rezeptbilder aus MCP.
+
+### KI-Schlüssel
+
+Buddy, Foto schätzen und Spracheingabe laufen mit dem eigenen Schlüssel der Person bei einem KI-Anbieter. Der Server speichert ihn verschlüsselt mit dem Konto (AES-256-GCM, `server/src/aiKeys.ts`), gebunden an Person, Zweck, Anbieter und Adresse. Die API zeigt nur, ob ein Schlüssel da ist, und seine letzten vier Zeichen. Wer den Server betreibt und das Geheimnis kennt, könnte die Schlüssel technisch entschlüsseln; das steht so auch in der Datenschutzerklärung.
+
+Dafür braucht der Server das Geheimnis `AI_KEY_SECRET`, 32 zufällige Bytes in Base64:
+
+```bash
+openssl rand -base64 32
+```
+
+- Nicht gesetzt: Der Server startet und alles andere geht, nur Schlüssel speichern antwortet mit einer klaren Meldung (`AI_KEYS_UNAVAILABLE`).
+- Falsches Format: Der Server startet nicht und sagt, wie das Geheimnis aussehen muss.
+- Verloren oder geändert: Gespeicherte Schlüssel lassen sich nicht mehr lesen. Nichts stürzt ab; App und API sagen „Schlüssel bitte neu eingeben“ (`AI_KEY_UNREADABLE`), bis die Person ihn neu speichert. Das Geheimnis daher sicher aufbewahren, getrennt von den Backups von `/data`.
+
+Eigene KI-Adressen müssen öffentliche https Adressen sein, geprüft beim Speichern und vor jeder Anfrage; Weiterleitungen werden nicht befolgt. Ein gespeicherter Schlüssel geht nur an den Anbieter und die Adresse, für die er gespeichert wurde: wer eines davon ändert, muss den Schlüssel neu eingeben. Anfragen von Builds bis 8 schicken den Schlüssel noch selbst mit; der Server nutzt ihn dann und speichert nichts.
 
 ## Support Chat
 

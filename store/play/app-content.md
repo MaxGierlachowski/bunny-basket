@@ -23,4 +23,8 @@
   Ab der Server-Version mit MCP (`docs/mcp.md`): „Fotos“ nicht mehr nur flüchtig, sondern gespeichert (optional;
   Rezeptbilder, die ein verbundener KI-Agent setzt; App-Funktionen, nicht geteilt). Was ein selbst verbundener Agent liest,
   geht auf Veranlassung der Person an dessen Anbieter und zählt bei Google nicht als Teilen.
+  Ab dem Build mit Einstellungen im Konto: App-Einstellungen unter „Sonstige Nutzerinhalte“ (Pflicht; App-Funktionen,
+  gespeichert, nicht geteilt). Ein eigener KI-Schlüssel (optional) wird verschlüsselt mit dem Konto gespeichert und nur an
+  den von der Person gewählten KI-Anbieter geschickt; in der Datensicherheit unter „Sonstige Nutzerinhalte“ mitgemeint,
+  nicht geteilt, mit dem Konto gelöscht. Text in site/privacy.html: der Betreiber könnte ihn technisch entschlüsseln.
 - Kategorie: Essen & Trinken
