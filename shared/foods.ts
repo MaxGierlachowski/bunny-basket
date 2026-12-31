@@ -83,7 +83,7 @@ const SYNONYMS: Record<string, string> = {
   haehnchenbrustfilets: 'haehnchen brust', huehnerbrustfilet: 'haehnchen brust', zwiebel: 'speisezwiebel', zwiebeln: 'speisezwiebel',
   milch: 'vollmilch frisch', schinken: 'schwein kochschinken', mehl: 'weizen mehl', zucker: 'zucker weiss', salz: 'speisesalz', paprika: 'gemuesepaprika rot',
   moehre: 'karotte moehre', moehren: 'karotte moehre', pfeffer: 'pfeffer schwarz', oel: 'rapsoel', sahne: 'schlagsahne', creme: 'sauerrahm', haehnchenbrust: 'haehnchen brustfilet',
-  pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnuesse: 'walnuss', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel', haselnuesse: 'haselnuss',
+  pflanzenoel: 'rapsoel', speiseoel: 'rapsoel', walnusskerne: 'walnuss', granatapfelkerne: 'granatapfel',
   brokkoli: 'broccoli', blattspinat: 'spinat', dose: 'konserve', dosen: 'konserve', 'weisse bohnen': 'gartenbohne',
   weisskraut: 'weisskohl', rotkraut: 'rotkohl', raeucherlachs: 'lachs geraeuchert', petersilie: 'petersilienblatt',
 }
@@ -114,14 +114,16 @@ const fitsWord = (nameWord: string, stem: string) => nameWord.startsWith(stem) |
 function isWord(nameWord: string, word: string) {
   const stem = stemOf(word)
   if (nameWord === word || stemOf(nameWord) === stem) return true
-  return (word.length > 3 && nameWord.endsWith(word)) || (stem.length > 3 && stemOf(nameWord).endsWith(stem))
+  // "Champignons" has the stem "champignon", the name word "Champignon" the stem "champigno": compare both
+  return (word.length > 3 && nameWord.endsWith(word)) || (stem.length > 3 && (nameWord.endsWith(stem) || stemOf(nameWord).endsWith(stem)))
 }
 
 /** The words of a search, once as typed and once with the BLS words for Austrian and everyday names ("weiße Bohnen" too). */
 function variantsOf(query: string) {
   const typed = simplify(query).split(' ').filter(Boolean)
   const phrases = PHRASES.reduce((text, [from, to]) => text.replace(from, to), ` ${typed.join(' ')} `)
-  const mapped = phrases.trim().split(' ').flatMap((w) => (SYNONYMS[w] ?? w).split(' '))
+  // The plural of nuts has an umlaut the stem does not: "Erdnüsse" is Erdnuss, "Walnüsse" Walnuss
+  const mapped = phrases.trim().split(' ').flatMap((w) => (SYNONYMS[w] ?? w.replace(/nuess(e|en)$/, 'nuss')).split(' '))
   return mapped.join(' ') === typed.join(' ') ? [typed] : [typed, mapped]
 }
 
@@ -176,13 +178,26 @@ export function searchFoods(query: string, own: Iterable<Food> = [], limit = 20)
 /** Cooked, fried or canned: then the recipe means the prepared food, else the raw or dry one it weighs. */
 const PREPARED = /\b(gekocht|gegart|gebraten|gegrillt|geduenstet|gebacken|geroestet|dose|dosen|konserve|abgetropft|eingelegt|in oel)/
 
-/** Words that describe a food without changing what it is. Only these may go when nothing fits the whole ingredient. */
+/**
+ * Words before the noun that describe a food without changing what it is. Only these may go there, an unknown word
+ * before the noun is more often part of the product ("Trockenhefe", "griechischer Joghurt"). Freezing changes nothing.
+ */
 const KEEPS_FOOD = new RegExp(`^(${[
   'frisch', 'fein', 'grob', 'gross', 'mittelgross', 'klein', 'reif', 'bio', 'festkochend', 'mehlig', 'vorwiegend', 'ganz', 'weich', 'fluessig', 'zimmerwarm', 'kalt',
   'gehackt', 'gewuerfelt', 'stueckig', 'geschaelt', 'gewaschen', 'geputzt', 'halbiert', 'geviertelt', 'gerieben', 'gepresst', 'geschnitten', 'geraspelt',
   'gehobelt', 'gestiftelt', 'zerkleinert', 'zerdrueckt', 'pueriert', 'zerlassen', 'geschmolzen', 'entkernt', 'abgezupft', 'gezupft',
-  'in', 'scheibe', 'wuerfel', 'streifen', 'ring', 'stueck', 'spalte', 'type', 'groesse', 'ohne', 'haut', 'knochen', 'schale', 'aus', 'der', 'die', 'das', 'dem', 'den',
+  'tiefgekuehlt', 'tiefgefroren', 'gefroren', 'aufgetaut', 'tk', 'in', 'scheibe', 'wuerfel', 'streifen', 'ring', 'stueck', 'spalte', 'type', 'groesse', 'ohne', 'haut', 'knochen', 'schale', 'aus', 'der', 'die', 'das', 'dem', 'den',
 ].join('|')}|\\d+|[sml]|xl)(e|er|es|en|em|n)?$`)
+
+/**
+ * Words that make another product. After the comma everything else is preparation and may go ("Feta, zerbröselt",
+ * "Schnittlauch, in Röllchen"), these have to fit the food or there is no match ("Ingwer, gemahlen" is no raw ginger).
+ */
+const OTHER_PRODUCT = new RegExp(`^(${[
+  'getrocknet', 'gemahlen', 'geraeuchert', 'eingelegt', 'mariniert', 'gesaeuert', 'fermentiert', 'kandiert', 'gezuckert', 'gesuesst', 'gesalzen',
+  'geroestet', 'vegan', 'glutenfrei', 'laktosefrei', 'zuckerfrei', 'alkoholfrei', 'light', 'fettarm', 'mager', 'griechisch', 'instant', 'pulver',
+  'granulat', 'konzentrat',
+].join('|')})(e|er|es|en|em|n)?$`)
 
 /**
  * A colour may go too, but only for fruit and vegetables (BLS F, G, K), where it names a variety ("rote Zwiebel"), and
@@ -220,9 +235,17 @@ function itself(found: Food[], variants: string[][], prepared: boolean) {
   return unprepared[0] && isItself(unprepared[0], variants) ? unprepared.filter((food) => isItself(food, variants)) : []
 }
 
+/** Dried, ground and powder are one dry form: ground pepper is "Pfeffer schwarz, getrocknet". */
+const DRY = /^(getrocknet|gemahlen|pulver)/
+
+/** A word that makes another product fits the food when its name says the same ("Lachs geräuchert"). */
+const fitsProduct = (food: Food, word: string) =>
+  food.source !== 'bls' || nameWordsOf(food).some((w) => isWord(w, word) || (DRY.test(word) && DRY.test(w)))
+
 /** The food for fewer words of the ingredient (the dropped ones only describe it), or undefined. Never a dish. */
 function withoutWords(query: string, dropped: string[], own: Iterable<Food>, prepared: boolean) {
-  const fitting = itself(searchFoods(query, own, 40), variantsOf(query), prepared)
+  const products = dropped.filter((w) => OTHER_PRODUCT.test(w))
+  const fitting = itself(searchFoods(query, own, 40), variantsOf(query), prepared).filter((food) => products.every((w) => fitsProduct(food, w)))
   const colours = dropped.filter((w) => COLOUR.test(w)).map((w) => COLOUR.exec(w)![1])
   if (colours.length && !fitting[0]?.id.match(/^bls:[FGK]/)) return undefined
   if (!colours.length || !fitting.some((food) => nameWordsOf(food).some((w) => COLOUR.test(w)))) return fitting[0]
@@ -250,10 +273,13 @@ export function bestFood(name: string, own: Iterable<Food> = []) {
   const nouns = first.split(/\s+/).filter((w) => /^\p{Lu}/u.test(w)).join(' ')
   const last = (nouns || first).split(/\s+/).filter((w) => !PREPARED.test(simplify(w))).at(-1) ?? ''
   const all = simplify(cleaned).split(' ')
+  // After the comma the noun before it is the food, the rest is how to prepare it ("Karotten, geraspelt")
+  const afterComma = new Set(simplify(cleaned.slice(first.length)).split(' '))
+  const mayGo = (w: string) => afterComma.has(w) || KEEPS_FOOD.test(w) || COLOUR.test(w)
   for (const query of new Set([first, nouns, last])) {
     const kept = simplify(query).split(' ')
     const dropped = all.filter((w) => !kept.includes(w))
-    if (!/\p{L}/u.test(query) || !dropped.length || !dropped.every((w) => KEEPS_FOOD.test(w) || COLOUR.test(w))) continue
+    if (!/\p{L}/u.test(query) || !dropped.length || !dropped.every(mayGo)) continue
     const food = withoutWords(query, dropped, own, prepared)
     if (food) return food
   }

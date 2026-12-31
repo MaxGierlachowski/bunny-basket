@@ -216,3 +216,71 @@ test('a dish only when the ingredient names it, preparation words before and aft
   ]
   for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
 })
+
+test('after the comma the noun is the food, the rest is preparation unless it makes another product', () => {
+  const cases: [string, string | undefined][] = [
+    ['Champignons, in Scheiben', 'bls:K701100'], // "champignons" and "champignon" have different stems
+    ['Champignons, geviertelt', 'bls:K701100'],
+    ['Zitrone, ausgepresst', 'bls:F601100'],
+    ['Feta, zerbröselt', 'bls:M012200'],
+    ['Spinat, tiefgekühlt', 'bls:G211100'],
+    ['Erbsen, tiefgekühlt', 'bls:G760100'],
+    ['Eier, hart gekocht', 'bls:E111100'],
+    ['Eier, verquirlt', 'bls:E111100'],
+    ['Schnittlauch, in Röllchen', 'bls:G081100'],
+    ['Zwiebel, halbe', 'bls:G480100'],
+    ['Knoblauch, angedrückt', 'bls:G490100'],
+    ['Ingwer, daumengroß', 'bls:R211200'],
+    ['Petersilie, glatte', 'bls:G250100'],
+    ['Butter, kalt und in Flöckchen', 'bls:Q6A4000'],
+    ['Zucchini, längs halbiert', 'bls:G582100'],
+    ['Paprika, entkernt und in Würfeln', 'bls:G543100'],
+    ['Kartoffeln, vorgekocht', 'bls:K110100'],
+    ['Lauch, nur das Weiße', 'bls:G470100'],
+    ['Basilikum, Blätter abgezupft', 'bls:G061000'],
+    ['Orange, unbehandelt, Schale davon', 'bls:F603100'],
+    ['Gurke, ungeschält', 'bls:G520100'],
+    ['Brokkoli, in Röschen', 'bls:G312100'],
+    ['Karfiol, in Röschen', 'bls:G311100'],
+    ['Mozzarella, abgetropft', 'bls:M032100'],
+    ['Parmesan, frisch gerieben', 'bls:M306400'],
+    ['Speck, durchwachsen', 'bls:W412000'],
+    ['Erdbeeren, geputzt und halbiert', 'bls:F301100'],
+    ['Spinat, TK', 'bls:G211100'],
+    ['Heidelbeeren, gefroren', 'bls:F304100'],
+    ['tiefgefrorene Himbeeren', 'bls:F302100'], // freezing changes nothing before the noun either
+    ['Hefe, frisch', 'bls:R459000'],
+    // Words that make another product have to fit the food
+    ['Pfeffer, frisch gemahlen', 'bls:R258100'], // ground pepper is the dried pepper
+    ['Feigen, getrocknet', 'bls:F505400'],
+    ['Lachs, geräuchert', 'bls:T410600'],
+    ['Ingwer, kandiert', 'bls:S478100'],
+    ['Milch, laktosefrei', 'bls:M114200'],
+    ['Nudeln, glutenfrei', 'bls:E612000'],
+    ['Zimt, gemahlen', undefined],
+    ['Paprika, edelsüß, gemahlen', undefined], // no raw bell pepper for paprika powder
+    ['Chili, getrocknet', undefined],
+    ['Tofu, geräuchert', undefined],
+    ['Gurken, eingelegt', undefined],
+    ['Kokosmilch, light', undefined],
+  ]
+  for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
+})
+
+test('the plural of nuts finds the nut, never chocolate with nuts', () => {
+  const cases: [string, string][] = [
+    ['Erdnüsse', 'bls:H110600'],
+    ['geröstete Erdnüsse', 'bls:H110600'],
+    ['Erdnüsse, gehackt', 'bls:H110600'],
+    ['gesalzene Erdnüsse', 'bls:H110700'],
+    ['Macadamianüsse', 'bls:H190100'],
+    ['Paranüsse', 'bls:H180100'],
+    ['Pekannüsse', 'bls:H160100'],
+    ['Walnüsse', 'bls:H120100'],
+    ['Haselnüsse', 'bls:H130100'],
+    ['Cashewkerne', 'bls:H170100'],
+    ['Erdnussbutter', 'bls:H880200'],
+    ['Erdnussmus', 'bls:H110800'],
+  ]
+  for (const [name, id] of cases) assert.equal(matchFood(name)?.id, id, name)
+})
