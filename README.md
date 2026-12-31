@@ -97,7 +97,7 @@ openssl rand -base64 32
 - Falsches Format: Der Server startet nicht und sagt, wie das Geheimnis aussehen muss.
 - Verloren oder geändert: Gespeicherte Schlüssel lassen sich nicht mehr lesen. Nichts stürzt ab; App und API sagen „Schlüssel bitte neu eingeben“ (`AI_KEY_UNREADABLE`), bis die Person ihn neu speichert. Das Geheimnis daher sicher aufbewahren, getrennt von den Backups von `/data`.
 
-Eigene KI-Adressen müssen öffentliche https Adressen sein, geprüft beim Speichern und vor jeder Anfrage; Weiterleitungen werden nicht befolgt. Ein gespeicherter Schlüssel geht nur an den Anbieter und die Adresse, für die er gespeichert wurde: wer eines davon ändert, muss den Schlüssel neu eingeben. Anfragen von Builds bis 8 schicken den Schlüssel noch selbst mit; der Server nutzt ihn dann und speichert nichts.
+Eigene KI-Adressen müssen öffentliche https Adressen sein, geprüft beim Speichern und vor jeder Anfrage; Weiterleitungen werden nicht befolgt. Ein gespeicherter Schlüssel geht nur an den Anbieter und die Adresse, für die er gespeichert wurde: wer eines davon ändert, muss den Schlüssel neu eingeben. Anfragen von Builds bis 8 schicken den Schlüssel noch selbst mit; der Server nutzt ihn dann und speichert nichts. Auch für sie gilt die Prüfung der Adresse: wer bisher mit einem alten Build ein Modell im eigenen Netz angesprochen hat (zum Beispiel `http://192.168.1.20:11434` oder `localhost`), bekommt jetzt eine Ablehnung. Das ist gewollt, damit der Server nicht in sein eigenes Netz fragt; ein solches Modell braucht eine öffentliche https Adresse.
 
 ## Support Chat
 
