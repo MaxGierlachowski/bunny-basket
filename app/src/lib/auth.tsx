@@ -6,6 +6,7 @@ import { hydrated } from '@/store/hydrated'
 import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
+import { forgetChat } from './buddyChat'
 import { useSupport } from './support'
 import { startAutoSync } from './sync'
 
@@ -66,6 +67,7 @@ function Bridge({ children }: { children: ReactNode }) {
         useApp.getState().reset()
         await forgetAccountOnDevice()
         useSupport.setState({ messages: [] })
+        forgetChat()
       },
     }),
     [isInitialized, isAuthenticated, demo, claims, signIn, signOut],
