@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Platform } from 'react-native'
 import type { ListItem, PlanEntry, Recipe } from '@shared/types.ts'
 import { alive, useApp } from '@/store'
-import { useSettings } from '@/store/settings'
+import { prefs, setPref, usePref } from '@/store/prefs'
 import { addDays, dayKey, slotNames, today } from './days'
 import { t } from '@/lib/i18n'
 
@@ -58,7 +58,7 @@ export function plannedReminders(plan: PlanEntry[], recipes: Map<string, Recipe>
 
 async function schedule() {
   await Notifications.cancelAllScheduledNotificationsAsync()
-  if (!useSettings.getState().reminders) return
+  if (!prefs().reminders) return
   const { granted } = await Notifications.getPermissionsAsync()
   if (!granted) return
   const s = useApp.getState()
@@ -72,27 +72,33 @@ async function schedule() {
   }
 }
 
-/** Turned on in the settings: asks for the permission, then schedules. */
-export async function enableReminders() {
+async function askPermission() {
   if (Platform.OS === 'android') await Notifications.setNotificationChannelAsync(CHANNEL, { name: 'Erinnerungen', importance: 5 /* AndroidImportance.DEFAULT */ })
-  const { granted } = await Notifications.requestPermissionsAsync()
-  useSettings.getState().set({ reminders: granted })
+  return (await Notifications.requestPermissionsAsync()).granted
+}
+
+/** Turned on in the settings: asks for the permission, turns the preference on for all phones only when granted. */
+export async function enableReminders() {
+  if (await askPermission()) setPref('reminders', true)
   await schedule()
 }
 
-/** Keeps the reminders in step with plan and list while signed in. Asks for the permission once. */
+/**
+ * Keeps the reminders in step with plan and list while signed in. Reminders on in the account but no decision on this
+ * phone yet (new phone): asks once. A no only affects this phone, the preference stays on for the others.
+ */
 export function useReminders(active: boolean) {
   const plan = useApp((s) => s.plan)
   const list = useApp((s) => s.list)
   const recipe = useApp((s) => s.recipe)
-  const on = useSettings((s) => s.reminders)
+  const on = usePref('reminders')
 
   useEffect(() => {
     if (!active || Platform.OS === 'web') return
     const timer = setTimeout(async () => {
       const { status } = await Notifications.getPermissionsAsync()
-      if (on && status === 'undetermined') await enableReminders()
-      else await schedule()
+      if (on && status === 'undetermined') await askPermission()
+      await schedule()
     }, 2000)
     return () => clearTimeout(timer)
   }, [active, on, plan, list, recipe])

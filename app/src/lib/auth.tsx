@@ -1,7 +1,7 @@
 import { LogtoProvider, UserScope, useLogto, type IdTokenClaims } from '@logto/rn'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useApp } from '@/store'
-import { useSettings } from '@/store/settings'
+import { forgetAccountOnDevice, useSettings } from '@/store/settings'
 import { stopDemo } from './demo'
 import { setTokenSource } from './api'
 import { API_RESOURCE, LOGTO_APP_ID, LOGTO_ENDPOINT, REDIRECT_URI } from './config'
@@ -60,7 +60,9 @@ function Bridge({ children }: { children: ReactNode }) {
       signOut: async () => {
         if (demo) return stopDemo()
         await signOut(REDIRECT_URI).catch(() => undefined)
+        // Records, preferences and AI connections of the account go; the account keeps them on the server.
         useApp.getState().reset()
+        await forgetAccountOnDevice()
         useSupport.setState({ messages: [] })
       },
     }),

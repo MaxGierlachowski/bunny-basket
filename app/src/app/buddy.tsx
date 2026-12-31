@@ -1,6 +1,6 @@
 import { router } from 'expo-router'
 import { MicOff, Mic, Send, Square } from 'lucide-react-native'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ActivityIndicator, Linking, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { create } from 'zustand'
@@ -11,23 +11,21 @@ import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
 import { NoKey } from '@/components/NoKey'
 import { Button, Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
 import { track } from '@/lib/analytics'
+import { refreshAi, useConnection } from '@/lib/account'
 import { api, errorText } from '@/lib/api'
 import { today } from '@/lib/days'
 import { fileBase64 } from '@/lib/media'
 import { syncNow } from '@/lib/sync'
 import { useVoiceInput } from '@/lib/voice'
 import { useThemeColors } from '@/theme/colors'
-import { aiSettings, useSettings } from '@/store/settings'
 import { lang, t } from '@/lib/i18n'
 
 type Turn = ChatMessage & { widgets?: BuddyWidget[] }
 
-/** Speech to text on the server with the person's own key. */
+/** Speech to text on the server with the key stored for the account. */
 async function transcribe(uri: string) {
-  const ai = await aiSettings()
-  if (!ai) throw new Error('no key')
   const audio = await fileBase64(uri)
-  const { text } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { ai, audio, mime: 'audio/m4a', lang }, timeoutMs: 60_000 })
+  const { text } = await api<{ text: string }>('/api/ai/transcribe', { method: 'POST', body: { use: 'buddy', audio, mime: 'audio/m4a', lang }, timeoutMs: 60_000 })
   return text
 }
 
@@ -40,22 +38,22 @@ const useChat = create<{ turns: Turn[] }>(() => ({ turns: [] }))
 const IDEAS = [t('Was koche ich heute?'), t('Plan mir die Woche'), t('Ich hatte ein Käsebrot'), t('Was fehlt mir noch an Eiweiß?')]
 
 export default function Buddy() {
-  const ai = useSettings((s) => s.ai)
+  const ai = useConnection('buddy')
   const turns = useChat((s) => s.turns)
   const c = useThemeColors()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const scroll = useRef<ScrollViewInstance>(null)
-  const voice = useVoiceInput({ canTranscribe: canTranscribe(ai), transcribe, onText: (heard) => send(heard) })
+  const voice = useVoiceInput({ canTranscribe: !!ai && canTranscribe(ai), transcribe, onText: (heard) => send(heard) })
   const recording = voice.phase === 'recording'
+  useEffect(() => void refreshAi().catch(() => undefined), [])
 
-  if (!ai.connected) return <NoKey what="Buddy" />
+  if (!ai?.usable) return <NoKey what="Buddy" />
 
   const send = async (message: string) => {
     const content = message.trim()
-    const ai = await aiSettings()
-    if (!content || !ai || busy) return
+    if (!content || busy) return
     setText('')
     const history: Turn[] = [...useChat.getState().turns, { role: 'user', content }]
     useChat.setState({ turns: history })
@@ -64,7 +62,7 @@ export default function Buddy() {
     try {
       await syncNow() // Buddy reads recipes, plan and list on the server.
       const messages = history.slice(-20).map(({ role, content }) => ({ role, content }))
-      const res = await api<BuddyResponse>('/api/ai/buddy', { method: 'POST', body: { ai, messages, today: today(), lang }, timeoutMs: 120_000 })
+      const res = await api<BuddyResponse>('/api/ai/buddy', { method: 'POST', body: { use: 'buddy', messages, today: today(), lang }, timeoutMs: 120_000 })
       useChat.setState({ turns: [...history, { role: 'assistant', content: res.reply, widgets: res.widgets }] })
     } catch (e) {
       useChat.setState({ turns: [...history, { role: 'assistant', content: errorText(e) }] })

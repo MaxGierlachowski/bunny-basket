@@ -11,11 +11,13 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Uniwind } from 'uniwind'
 import { ConsentSheet } from '@/components/ConsentSheet'
 import { DialogHost } from '@/components/DialogHost'
+import { useAccountAi } from '@/lib/account'
 import { AuthProvider, useAuth } from '@/lib/auth'
 import { useReminders } from '@/lib/reminders'
 import { useSupportReplies } from '@/lib/support'
 import { useTracking } from '@/lib/tracking'
 import { useUpdates } from '@/lib/updates'
+import { usePref } from '@/store/prefs'
 import { useSettings } from '@/store/settings'
 import { useThemeColors } from '@/theme/colors'
 
@@ -26,10 +28,11 @@ const sheet = (detents: number[] = [0.6, 1]) => ({ presentation: 'formSheet' as 
 function Navigation() {
   const { ready, signedIn, demo } = useAuth()
   const onboarded = useSettings((s) => s.onboarded)
-  const appearance = useSettings((s) => s.appearance)
+  const appearance = usePref('appearance')
   const colors = useThemeColors()
   useReminders(signedIn && onboarded)
   useSupportReplies(signedIn && onboarded && !demo)
+  useAccountAi(signedIn && onboarded && !demo)
   useTracking()
   useUpdates(signedIn && onboarded)
 

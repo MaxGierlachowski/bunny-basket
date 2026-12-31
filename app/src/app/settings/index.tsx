@@ -12,7 +12,10 @@ import { number } from '@/lib/format'
 import { healthName } from '@/lib/health'
 import { syncNow, useSyncStatus } from '@/lib/sync'
 import { useApp, useHousehold, useProfile } from '@/store'
-import { saveAiKey, useSettings, type Appearance, type BunnyMoments } from '@/store/settings'
+import type { Appearance, BunnyMoments } from '@shared/prefs.ts'
+import { useConnection } from '@/lib/account'
+import { setPref, usePref } from '@/store/prefs'
+import { forgetAccountOnDevice, useSettings } from '@/store/settings'
 import { useSupport, useUnreadReply } from '@/lib/support'
 import { useThemeColors } from '@/theme/colors'
 import { locale, t } from '@/lib/i18n'
@@ -25,7 +28,12 @@ export default function Settings() {
   const name = useDisplayName()
   const profile = useProfile()
   const store = STORES[useHousehold().store as StoreId] ?? STORES.billa
-  const settings = useSettings()
+  const health = useSettings((s) => s.health)
+  const ai = useConnection('buddy')
+  const appearance = usePref('appearance')
+  const bunnyMoments = usePref('bunnyMoments')
+  const nudges = usePref('nudges')
+  const reminders = usePref('reminders')
   const sync = useSyncStatus((s) => s.status)
   const support = useSupport((s) => s.available) && !demo
   const unread = useUnreadReply()
@@ -46,8 +54,8 @@ export default function Settings() {
         style: 'destructive',
         onPress: async () => {
           try {
-            await api('/api/me', { method: 'DELETE' })
-            await saveAiKey(null)
+            await api('/api/me', { method: 'DELETE' }) // also the AI keys stored with the account
+            await forgetAccountOnDevice()
             useSettings.getState().set({ onboarded: false })
             await signOut()
           } catch (e) {
@@ -74,8 +82,8 @@ export default function Settings() {
         <ListRow title={t('Kalorienziel')} value={`${number(profile.goalKcal)} kcal`} onPress={() => router.push('/settings/goal')} />
         <ListRow title={t('Haushalt')} sub={t('Einladen, beitreten')} onPress={() => router.push('/settings/household')} />
         <ListRow title={t('Supermarkt')} value={store.name} onPress={() => router.push('/settings/store')} />
-        <ListRow title={t('Buddy und KI')} value={settings.ai.connected ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/ai')} />
-        <ListRow title={healthName} value={settings.health ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/health')} />
+        <ListRow title={t('Buddy und KI')} value={ai ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/ai')} />
+        <ListRow title={healthName} value={health ? t('Verbunden') : t('Aus')} onPress={() => router.push('/settings/health')} />
         <ListRow title={t('API')} sub={t('Einkaufsliste mit Bring oder Keep abgleichen')} onPress={() => router.push('/settings/api')} />
         <ListRow title={t('KI-Agenten verbinden (MCP)')} sub={t('Claude und andere Agenten')} onPress={() => router.push('/settings/mcp')} />
       </Group>
@@ -86,8 +94,8 @@ export default function Settings() {
           { value: 'light', label: t('Hell') },
           { value: 'dark', label: t('Dunkel') },
         ]}
-        value={settings.appearance}
-        onChange={(appearance) => settings.set({ appearance })}
+        value={appearance}
+        onChange={(value) => setPref('appearance', value)}
       />
       <Text className="px-1 pt-2 text-[13px] font-semibold text-ink-2">{t('HASEN MOMENTE')}</Text>
       <Segmented<BunnyMoments>
@@ -96,15 +104,15 @@ export default function Settings() {
           { value: 'leise', label: t('Ab und zu') },
           { value: 'viel', label: t('Gerne oft') },
         ]}
-        value={settings.bunnyMoments}
-        onChange={(bunnyMoments) => settings.set({ bunnyMoments })}
+        value={bunnyMoments}
+        onChange={(value) => setPref('bunnyMoments', value)}
       />
       <Group>
-        <ListRow title={t('Vorschläge')} sub={t('Vergessen zu loggen?')} right={<Switch value={settings.nudges} onValueChange={(nudges) => settings.set({ nudges })} trackColor={{ true: c.primary }} />} />
+        <ListRow title={t('Vorschläge')} sub={t('Vergessen zu loggen?')} right={<Switch value={nudges} onValueChange={(on) => setPref('nudges', on)} trackColor={{ true: c.primary }} />} />
         <ListRow
           title={t('Erinnerungen')}
           sub={t('Heute kochen oder preppen, einkaufen, Sonntag der Wochenplan')}
-          right={<Switch value={settings.reminders} onValueChange={(on) => (on ? enableReminders() : settings.set({ reminders: false }))} trackColor={{ true: c.primary }} />}
+          right={<Switch value={reminders} onValueChange={(on) => (on ? enableReminders() : setPref('reminders', false))} trackColor={{ true: c.primary }} />}
         />
         {analyticsAvailable ? (
           <ListRow
