@@ -24,6 +24,8 @@ import type { Net } from './net.ts'
 import { importRecipe } from './recipeImport.ts'
 import { Limiter, clientIp, tooMany } from '@mxgi/app-kit/server'
 import { supportRoutes } from './support.ts'
+import { ActionError } from './buddy/actions.ts'
+import { buddyRoutes } from './buddy/routes.ts'
 
 export type AppOptions = {
   auth: AuthConfig
@@ -247,6 +249,9 @@ export function createApp(db: Db, options: AppOptions) {
     return c.json({ text: await transcribe(aiFor(c, { ai, use }, 'buddy'), audio, mime, lang) })
   })
 
+  // Buddy's chat since build 9 (buddy/). Builds up to 8 keep using /ai/buddy above.
+  api.route('/buddy', buddyRoutes({ db, net: options.net, publicUrl, limitAi, aiFor: (userId) => storedAi(db, keySecret, userId, 'buddy') }))
+
   api.route('/support', supportRoutes(db, options.support))
 
   // For scripts and automations (e.g. a Bring or Google Keep sync), with the personal API token
@@ -280,6 +285,7 @@ export function createApp(db: Db, options: AppOptions) {
   app.notFound((c) => c.json({ error: 'Not found' }, 404))
   app.onError((error, c) => {
     if (error instanceof HTTPException) return c.json({ error: error.message }, error.status)
+    if (error instanceof ActionError) return c.json({ error: error.message }, error.status)
     if (error instanceof KeyError) return c.json({ error: error.message, code: error.code }, error.status)
     if (error instanceof AiError) return c.json({ error: error.message, code: 'AI_ERROR' }, error.status === 401 || error.status === 400 ? 400 : 502)
     console.error(error)
