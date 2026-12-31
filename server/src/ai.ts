@@ -5,18 +5,43 @@ import { numberIn } from '../../shared/label.ts'
 import { recipePortion } from '../../shared/nutrition.ts'
 import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
 import type { Db } from './db.ts'
+import { assertPublic, BlockedAddress, type Net } from './net.ts'
 import { recordsOf } from './households.ts'
 
-/** Calls an OpenAI compatible API with the person's own key. */
-async function callApi(ai: AiSettings, path: string, body: BodyInit, json = true) {
-  const res = await fetch(`${aiTarget(ai).baseUrl}${path}`, {
-    method: 'POST',
-    headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
-    body,
-    signal: AbortSignal.timeout(90_000),
+/** Settings for one request: the person's connection, and in tests the fake network. */
+export type AiCall = AiSettings & { net?: Net }
+
+/** Removes the key from a provider's text, also parts of six characters or more (some quote it masked or cut). */
+export function redact(text: string, key: string) {
+  return text.replace(/[\w.~+/=-]{6,}/g, (word) => {
+    for (let i = 0; i + 6 <= key.length; i++) if (word.includes(key.slice(i, i + 6))) return '[key]'
+    return word
   })
+}
+
+/**
+ * Calls an OpenAI compatible API with the person's own key. Own addresses must resolve to public addresses (net.ts),
+ * redirects are not followed: the key only goes to the address it was given for.
+ */
+async function callApi(ai: AiCall, path: string, body: BodyInit, json = true) {
+  const url = new URL(`${aiTarget(ai).baseUrl}${path}`)
+  let res: Response
+  try {
+    if (ai.baseUrl) await assertPublic(url, ai.net)
+    res = await (ai.net?.fetch ?? fetch)(url, {
+      method: 'POST',
+      redirect: 'manual',
+      headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
+      body,
+      signal: AbortSignal.timeout(90_000),
+    })
+  } catch (e) {
+    if (e instanceof BlockedAddress) throw new AiError(400, 'Diese KI-Adresse geht nicht: nur öffentliche https Adressen.')
+    throw new AiError(502, 'Die KI ist gerade nicht erreichbar.')
+  }
+  if (res.status >= 300 && res.status < 400) throw new AiError(502, 'Die KI-Adresse leitet weiter, das wird aus Sicherheitsgründen nicht befolgt.')
   const data = (await res.json().catch(() => null)) as any
-  if (!res.ok) throw new AiError(res.status, data?.error?.message ?? `AI answered ${res.status}`)
+  if (!res.ok) throw new AiError(res.status, redact(String(data?.error?.message ?? `AI answered ${res.status}`), ai.key).slice(0, 500))
   return data
 }
 
@@ -28,7 +53,7 @@ export class AiError extends Error {
   }
 }
 
-const chat = (ai: AiSettings, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: aiTarget(ai).model, ...body }))
+const chat = (ai: AiCall, body: object) => callApi(ai, '/chat/completions', JSON.stringify({ model: aiTarget(ai).model, ...body }))
 
 const fn = (name: string, description: string, properties: object = {}, required: string[] = []) => ({
   type: 'function',
@@ -63,7 +88,7 @@ ${lang === 'en' ? 'Antworte kurz, warm und auf Englisch, die Person nutzt die Ap
 Getränke und Wasser trackt die App nicht. Gib keine medizinischen Diagnosen.`
 
 /** Runs Buddy: read tools are answered here, suggestions come back as widgets. */
-export async function buddy(db: Db, userId: string, { ai, messages, today, lang }: BuddyRequest) {
+export async function buddy(db: Db, userId: string, ai: AiCall, { messages, today, lang }: Omit<BuddyRequest, 'ai'>) {
   const foods = new Map<string, Food>([...LEGACY_FOODS, ...BLS_FOODS, ...recordsOf<Food>(db, userId, 'food')].map((f) => [f.id, f]))
   const recipes = recordsOf<Recipe>(db, userId, 'recipe')
   const widgets: BuddyWidget[] = []
@@ -130,7 +155,7 @@ export async function buddy(db: Db, userId: string, { ai, messages, today, lang 
 }
 
 /** Estimates name, portion size and nutrients from a description or a photo (base64 JPEG). */
-export async function estimate(ai: AiSettings, input: { text?: string; image?: string; lang?: 'de' | 'en' }): Promise<Estimate> {
+export async function estimate(ai: AiCall, input: { text?: string; image?: string; lang?: 'de' | 'en' }): Promise<Estimate> {
   const content: any[] = [{ type: 'text', text: input.text || 'Was ist auf dem Foto und wie viel davon?' }]
   if (input.image) content.push({ type: 'image_url', image_url: { url: `data:image/jpeg;base64,${input.image}` } })
   const data = await chat(ai, {
@@ -158,7 +183,7 @@ function pick(result: Record<string, unknown>, pattern: RegExp): unknown {
 }
 
 /** Reads the nutrition table of a pack: values per 100 g or 100 ml, never per portion. */
-export async function readLabel(ai: AiSettings, image: string): Promise<LabelValues> {
+export async function readLabel(ai: AiCall, image: string): Promise<LabelValues> {
   const data = await chat(ai, {
     messages: [
       {
@@ -203,7 +228,7 @@ export async function readLabel(ai: AiSettings, image: string): Promise<LabelVal
 }
 
 /** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */
-export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4a', lang: 'de' | 'en' = 'de') {
+export async function transcribe(ai: AiCall, audio: string, mime = 'audio/m4a', lang: 'de' | 'en' = 'de') {
   const form = new FormData()
   form.append('model', DEFAULT_TRANSCRIBE_MODEL)
   form.append('language', lang)

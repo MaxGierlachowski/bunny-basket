@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'node:crypto'
-import { isShared, type SyncRecord, type SyncResponse } from '../../shared/sync.ts'
+import { OLD_APP_KINDS, isShared, type Kind, type SyncRecord, type SyncResponse } from '../../shared/sync.ts'
 import type { Db } from './db.ts'
 import { sweepImages } from './images.ts'
 
@@ -63,6 +63,7 @@ export function joinHousehold(db: Db, userId: string, code: string) {
 export function deleteUser(db: Db, userId: string) {
   leave(db, userId)
   db.prepare('DELETE FROM records WHERE scope = ?').run(`u:${userId}`)
+  db.prepare('DELETE FROM ai_keys WHERE user_id = ?').run(userId)
   db.prepare('DELETE FROM users WHERE id = ?').run(userId)
 }
 
@@ -95,8 +96,8 @@ export function applyChanges(db: Db, userId: string, changes: SyncRecord[]) {
   return householdId
 }
 
-/** Applies the changes and returns everything the user may see that changed after the cursor. */
-export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord[]): SyncResponse {
+/** Applies the changes and returns everything the user may see that changed after the cursor, of the kinds the app knows. */
+export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord[], kinds: readonly Kind[] = OLD_APP_KINDS): SyncResponse {
   const householdId = applyChanges(db, userId, changes)
   const rows = db
     .prepare('SELECT kind, id, data, updated_at, deleted, rev FROM records WHERE scope IN (?, ?) AND rev > ? ORDER BY rev')
@@ -104,7 +105,7 @@ export function sync(db: Db, userId: string, cursor: number, changes: SyncRecord
   return {
     cursor: rows.at(-1)?.rev ?? cursor,
     householdId,
-    records: rows.map((r) => ({ kind: r.kind, id: r.id, updatedAt: r.updated_at, deleted: !!r.deleted, data: JSON.parse(r.data) })),
+    records: rows.filter((r) => kinds.includes(r.kind)).map((r) => ({ kind: r.kind, id: r.id, updatedAt: r.updated_at, deleted: !!r.deleted, data: JSON.parse(r.data) })),
   }
 }
 

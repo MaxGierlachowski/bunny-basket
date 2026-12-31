@@ -69,6 +69,20 @@ export function openDb(dataDir = process.env.DATA_DIR ?? './data') {
       user_id TEXT PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
       source_id TEXT NOT NULL
     );
+    -- AI keys (aiKeys.ts), one per user and purpose ("buddy", "photos"). AES-256-GCM under AI_KEY_SECRET, bound to
+    -- user, purpose, provider and address. hint: the last four characters, the only part the API shows.
+    CREATE TABLE IF NOT EXISTS ai_keys (
+      user_id TEXT NOT NULL REFERENCES users (id) ON DELETE CASCADE,
+      purpose TEXT NOT NULL,
+      provider TEXT NOT NULL,
+      model TEXT,
+      base_url TEXT,
+      nonce BLOB NOT NULL,
+      ciphertext BLOB NOT NULL,
+      hint TEXT NOT NULL,
+      updated_at TEXT NOT NULL,
+      PRIMARY KEY (user_id, purpose)
+    );
   `)
   return db
 }
