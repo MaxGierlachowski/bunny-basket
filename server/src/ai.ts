@@ -1,6 +1,6 @@
 import { LEGACY_FOODS } from '../../shared/catalog.ts'
 import { BLS_FOODS } from '../../shared/foods.ts'
-import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate, type LabelValues } from '../../shared/buddy.ts'
+import { DEFAULT_TRANSCRIBE_MODEL, aiTarget, canTranscribe, type AiSettings, type BuddyRequest, type BuddyWidget, type Estimate, type LabelValues } from '../../shared/buddy.ts'
 import { numberIn } from '../../shared/label.ts'
 import { recipePortion } from '../../shared/nutrition.ts'
 import type { Food, ListItem, LogEntry, PlanEntry, Recipe } from '../../shared/types.ts'
@@ -208,7 +208,7 @@ export async function transcribe(ai: AiSettings, audio: string, mime = 'audio/m4
   form.append('model', DEFAULT_TRANSCRIBE_MODEL)
   form.append('language', lang)
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `voice.${mime.split('/')[1] ?? 'm4a'}`)
-  if ((ai.provider ?? 'openai') !== 'openai' && !ai.baseUrl) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
+  if (!canTranscribe(ai)) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
   const data = await callApi(ai, '/audio/transcriptions', form, false)
   return String(data.text ?? '')
 }
