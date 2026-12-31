@@ -68,7 +68,7 @@ function Navigation() {
           <Stack.Screen name="log/quick" options={sheet([0.7])} />
           <Stack.Screen name="estimate" options={sheet([0.92])} />
           <Stack.Screen name="scan" options={{ presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="buddy" options={sheet([0.95])} />
+          <Stack.Screen name="buddy" />
           <Stack.Screen name="plan/pick" options={sheet([0.92])} />
           <Stack.Screen name="plan/when" options={sheet([0.75])} />
           <Stack.Screen name="plan/to-list" options={sheet([0.8])} />

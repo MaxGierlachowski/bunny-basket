@@ -1,26 +1,22 @@
-import { router } from 'expo-router'
-import { MicOff, Mic, Send, Square } from 'lucide-react-native'
-import { useEffect, useRef, useState } from 'react'
-import { ActivityIndicator, Linking, Pressable, ScrollView, type ScrollViewInstance, Text, TextInput, View } from 'react-native'
+import { router, useFocusEffect } from 'expo-router'
+import { ArrowDown, ChevronLeft, MicOff, Mic, MoreHorizontal, Send, Square, WifiOff } from 'lucide-react-native'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FlatList, Linking, Pressable, Text, TextInput, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { create } from 'zustand'
-import { canTranscribe, type BuddyResponse, type BuddyWidget, type ChatMessage } from '@shared/buddy.ts'
+import { canTranscribe, type BuddyMessage } from '@shared/buddy.ts'
 import { Bunny } from '@/components/Bunny'
-import { Markdown } from '@/components/Markdown'
-import { BuddyWidgetCard, widgetKey } from '@/components/BuddyWidget'
+import { DaySeparator, Message, dayOf } from '@/components/buddy/Message'
 import { NoKey } from '@/components/NoKey'
-import { Button, Chip, KeyboardSafe, SheetHeader } from '@/components/ui'
+import { Button, Chip, KeyboardSafe } from '@/components/ui'
 import { track } from '@/lib/analytics'
 import { refreshAi, useConnection } from '@/lib/account'
 import { api, errorText } from '@/lib/api'
-import { today } from '@/lib/days'
+import { clearHistory, isBusy, loadOlder, refresh, send, stop, useChat } from '@/lib/buddyChat'
+import { dialog } from '@/lib/dialog'
+import { lang, t } from '@/lib/i18n'
 import { fileBase64 } from '@/lib/media'
-import { syncNow } from '@/lib/sync'
 import { useVoiceInput } from '@/lib/voice'
 import { useThemeColors } from '@/theme/colors'
-import { lang, t } from '@/lib/i18n'
-
-type Turn = ChatMessage & { widgets?: BuddyWidget[] }
 
 /** Speech to text on the server with the key stored for the account. */
 async function transcribe(uri: string) {
@@ -32,90 +28,152 @@ async function transcribe(uri: string) {
 /** 0:07 */
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
-/** The conversation lives as long as the app is open. */
-const useChat = create<{ turns: Turn[] }>(() => ({ turns: [] }))
+const IDEAS = [t('Was koche ich heute?'), t('Plan mir die Woche'), t('Such ein Rezept für Kürbissuppe'), t('Ich hatte ein Käsebrot')]
 
-const IDEAS = [t('Was koche ich heute?'), t('Plan mir die Woche'), t('Ich hatte ein Käsebrot'), t('Was fehlt mir noch an Eiweiß?')]
+/** While Buddy answers the chat is pulled every second, otherwise now and then for other phones. */
+const POLL_BUSY = 1000
+const POLL_IDLE = 15_000
 
+function menu() {
+  dialog('Buddy', undefined, [
+    { text: t('KI-Einstellungen'), onPress: () => router.push('/settings/ai') },
+    {
+      text: t('Verlauf löschen'),
+      style: 'destructive',
+      onPress: () =>
+        dialog(t('Ganzen Verlauf löschen?'), t('Alle Nachrichten mit Buddy werden auf allen Geräten gelöscht. Was Buddy eingetragen oder geplant hat, bleibt.'), [
+          { text: t('Abbrechen'), style: 'cancel' },
+          { text: t('Löschen'), style: 'destructive', onPress: () => void clearHistory() },
+        ]),
+    },
+    { text: t('Abbrechen'), style: 'cancel' },
+  ])
+}
+
+/** Buddy: one endless conversation, newest at the bottom. Opens from the cache, also offline (then only to read). */
 export default function Buddy() {
   const ai = useConnection('buddy')
-  const turns = useChat((s) => s.turns)
+  const messages = useChat((s) => s.messages)
+  const more = useChat((s) => s.more)
+  const offline = useChat((s) => s.offline)
+  const webSearch = useChat((s) => s.webSearch)
   const c = useThemeColors()
   const insets = useSafeAreaInsets()
   const [text, setText] = useState('')
-  const [busy, setBusy] = useState(false)
-  const scroll = useRef<ScrollViewInstance>(null)
-  const voice = useVoiceInput({ canTranscribe: !!ai && canTranscribe(ai), transcribe, onText: (heard) => send(heard) })
+  const [sending, setSending] = useState(false)
+  const [away, setAway] = useState(false)
+  const list = useRef<FlatList<BuddyMessage>>(null)
+  const answering = messages.some(isBusy)
+  const voice = useVoiceInput({ canTranscribe: !!ai && canTranscribe(ai), transcribe, onText: (heard) => void submit(heard) })
   const recording = voice.phase === 'recording'
+
   useEffect(() => void refreshAi().catch(() => undefined), [])
+  useFocusEffect(
+    useCallback(() => {
+      void refresh()
+      const timer = setInterval(() => void refresh(), answering ? POLL_BUSY : POLL_IDLE)
+      return () => clearInterval(timer)
+    }, [answering]),
+  )
 
-  if (!ai?.usable) return <NoKey what="Buddy" />
-
-  const send = async (message: string) => {
+  const submit = async (message: string) => {
     const content = message.trim()
-    if (!content || busy) return
+    if (!content || sending) return
+    setSending(true)
     setText('')
-    const history: Turn[] = [...useChat.getState().turns, { role: 'user', content }]
-    useChat.setState({ turns: history })
-    setBusy(true)
     track('buddy_message_sent')
     try {
-      await syncNow() // Buddy reads recipes, plan and list on the server.
-      const messages = history.slice(-20).map(({ role, content }) => ({ role, content }))
-      const res = await api<BuddyResponse>('/api/ai/buddy', { method: 'POST', body: { use: 'buddy', messages, today: today(), lang }, timeoutMs: 120_000 })
-      useChat.setState({ turns: [...history, { role: 'assistant', content: res.reply, widgets: res.widgets }] })
+      await send(content)
+      list.current?.scrollToOffset({ offset: 0, animated: true })
     } catch (e) {
-      useChat.setState({ turns: [...history, { role: 'assistant', content: errorText(e) }] })
+      setText(content)
+      dialog(t('Nachricht ist nicht angekommen'), errorText(e))
     }
-    setBusy(false)
+    setSending(false)
   }
+
+  if (!ai?.usable && !messages.length && !offline) return <NoKey what="Buddy" />
+  const canSend = !!ai?.usable && !offline
+  // Newest first: the list is inverted, so it starts at the bottom and older pages append at the top
+  const data = [...messages].reverse()
 
   return (
     <KeyboardSafe className="bg-ground">
-      <View className="px-4 pt-2">
-        <SheetHeader title="Buddy" left={{ label: t('Schließen'), onPress: router.back }} right={turns.length ? { label: t('Neu'), onPress: () => useChat.setState({ turns: [] }) } : undefined} />
+      <View className="flex-row items-center border-b border-line px-2 pb-1" style={{ paddingTop: insets.top + 4 }}>
+        <Pressable onPress={() => router.back()} accessibilityRole="button" accessibilityLabel={t('Zurück')} hitSlop={8} className="h-11 flex-row items-center px-1">
+          <ChevronLeft size={26} color={c.primary} />
+          <Text className="text-[17px] text-primary">{t('Zurück')}</Text>
+        </Pressable>
+        <View className="flex-1 flex-row items-center justify-center gap-2">
+          <Bunny pose="buddy" size={28} />
+          <Text className="text-[17px] font-bold text-ink">Buddy</Text>
+        </View>
+        <Pressable onPress={menu} accessibilityRole="button" accessibilityLabel={t('Mehr')} hitSlop={8} className="size-11 items-center justify-center">
+          <MoreHorizontal size={24} color={c.primary} />
+        </Pressable>
       </View>
-      <ScrollView ref={scroll} nestedScrollEnabled className="flex-1" contentContainerClassName="gap-3 px-4 py-3" onContentSizeChange={() => scroll.current?.scrollToEnd()} keyboardShouldPersistTaps="handled">
-        {!turns.length ? (
-          <View className="items-center gap-3 py-6">
+      {offline ? (
+        <View accessibilityRole="alert" className="flex-row items-center gap-2 bg-surface-2 px-4 py-2">
+          <WifiOff size={16} color={c.ink2} />
+          <Text className="flex-1 text-[13px] text-ink-2">{t('Offline: du kannst den Verlauf lesen. Schreiben geht wieder mit Verbindung.')}</Text>
+        </View>
+      ) : null}
+      <FlatList
+        ref={list}
+        inverted
+        data={data}
+        keyExtractor={(m) => m.id}
+        className="flex-1"
+        contentContainerClassName="gap-3 px-4 py-3"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        onEndReached={() => void loadOlder()}
+        onEndReachedThreshold={0.5}
+        onScroll={(e) => setAway(e.nativeEvent.contentOffset.y > 600)}
+        scrollEventThrottle={100}
+        renderItem={({ item, index }) => (
+          <View className="gap-3">
+            {index === data.length - 1 || dayOf(data[index + 1]) !== dayOf(item) ? <DaySeparator day={dayOf(item)} /> : null}
+            <Message message={item} />
+          </View>
+        )}
+        ListEmptyComponent={
+          <View className="items-center gap-3 py-6" style={{ transform: [{ scaleY: -1 }] }}>
             <Bunny pose="buddy" size={130} />
-            <Text className="text-center text-[22px] font-bold text-ink">Hallo! Wobei helfe ich?</Text>
-            <Text className="text-center text-[15px] text-ink-2">{t('Ich kenne eure Rezepte, den Plan, die Liste und was du heute gegessen hast. Ich ändere nur etwas, wenn du es bestätigst.')}</Text>
+            <Text className="text-center text-[22px] font-bold text-ink">{t('Hallo! Wobei helfe ich?')}</Text>
+            <Text className="text-center text-[15px] text-ink-2">
+              {t('Ich kenne eure Rezepte, den Plan, die Liste und was du gegessen hast. Eintragen und Planen mache ich gleich, du kannst es rückgängig machen. Löschen und Ändern erst, wenn du bestätigst.')}
+            </Text>
+            {webSearch ? <Text className="text-center text-[13px] text-ink-3">{t('Im Web suche ich über deinen KI-Anbieter.')}</Text> : null}
             <View className="flex-row flex-wrap justify-center gap-2 pt-2">
               {IDEAS.map((idea) => (
-                <Chip key={idea} label={idea} onPress={() => send(idea)} />
+                <Chip key={idea} label={idea} onPress={() => void submit(idea)} />
               ))}
             </View>
           </View>
-        ) : null}
-        {turns.map((turn, i) => (
-          <View key={i} className={turn.role === 'user' ? 'items-end' : 'items-start gap-2'}>
-            <View className={turn.role === 'user' ? 'max-w-[85%] rounded-2xl rounded-br-md bg-primary px-4 py-2' : 'max-w-[90%] rounded-2xl rounded-bl-md bg-surface px-4 py-2'}>
-              {turn.role === 'user' ? <Text className="text-[16px] text-on-primary">{turn.content}</Text> : <Markdown text={turn.content} className="text-[16px] leading-[22px] text-ink" />}
-            </View>
-            {turn.widgets?.map((w, j) => (
-              <View key={widgetKey(w, j)} className="w-full">
-                <BuddyWidgetCard widget={w} />
-              </View>
-            ))}
+        }
+        ListFooterComponent={more ? <Text className="py-2 text-center text-[13px] text-ink-3">{t('Ältere Nachrichten werden geladen …')}</Text> : undefined}
+      />
+      {away ? (
+        <Pressable
+          onPress={() => list.current?.scrollToOffset({ offset: 0, animated: true })}
+          accessibilityRole="button"
+          accessibilityLabel={t('Nach unten')}
+          className="absolute right-4 size-11 items-center justify-center rounded-full border border-line bg-surface shadow-sm active:opacity-70"
+          style={{ bottom: insets.bottom + 76 }}
+        >
+          <ArrowDown size={22} color={c.primary} />
+        </Pressable>
+      ) : null}
+      {voice.problem ? (
+        <View accessibilityRole="alert" className="mx-4 mb-2 flex-row gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+          <MicOff size={20} color={c.danger} />
+          <View className="flex-1 gap-2">
+            <Text className="text-[15px] leading-[21px] text-ink">{voice.problem.message}</Text>
+            {voice.problem.settings ? <Button small variant="soft" label={t('Einstellungen öffnen')} onPress={() => void Linking.openSettings()} className="self-start" /> : null}
           </View>
-        ))}
-        {busy || voice.phase === 'transcribing' ? (
-          <View className="flex-row items-center gap-2">
-            <ActivityIndicator color={c.primary} />
-            <Text className="text-[15px] text-ink-2">{busy ? t('Buddy denkt …') : t('Buddy hört …')}</Text>
-          </View>
-        ) : null}
-        {voice.problem ? (
-          <View accessibilityRole="alert" className="max-w-[90%] flex-row gap-3 self-start rounded-2xl rounded-bl-md border border-line bg-surface px-4 py-3">
-            <MicOff size={20} color={c.danger} />
-            <View className="flex-1 gap-2">
-              <Text className="text-[15px] leading-[21px] text-ink">{voice.problem.message}</Text>
-              {voice.problem.settings ? <Button small variant="soft" label={t('Einstellungen öffnen')} onPress={() => void Linking.openSettings()} className="self-start" /> : null}
-            </View>
-          </View>
-        ) : null}
-      </ScrollView>
+        </View>
+      ) : null}
       <View className="flex-row items-end gap-2 border-t border-line bg-surface px-3 pt-2" style={{ paddingBottom: insets.bottom + 8 }}>
         {recording ? (
           <View accessibilityLiveRegion="polite" className="min-h-[44px] flex-1 flex-row items-center gap-2 rounded-[22px] bg-surface-2 px-4">
@@ -127,21 +185,29 @@ export default function Buddy() {
           <TextInput
             value={text}
             onChangeText={setText}
-            placeholder={t('Frag Buddy …')}
+            editable={canSend}
+            placeholder={voice.phase === 'transcribing' ? t('Buddy hört …') : canSend ? t('Frag Buddy …') : offline ? t('Offline') : t('Buddy braucht einen KI-Schlüssel')}
             placeholderTextColor={c.ink3}
             multiline
+            maxLength={4000}
             className="max-h-32 min-h-[44px] flex-1 rounded-[22px] bg-surface-2 px-4 py-3 text-[16px] text-ink"
           />
         )}
-        <Pressable
-          onPress={text.trim() ? () => send(text) : voice.toggle}
-          disabled={voice.phase === 'transcribing'}
-          accessibilityLabel={text.trim() ? t('Senden') : recording ? t('Aufnahme beenden') : t('Sprechen')}
-          className="size-11 items-center justify-center rounded-full active:opacity-70"
-          style={{ backgroundColor: recording ? c.danger : c.primary }}
-        >
-          {text.trim() ? <Send size={20} color={c.onPrimary} /> : recording ? <Square size={18} color={c.onPrimary} /> : <Mic size={20} color={c.onPrimary} />}
-        </Pressable>
+        {answering && !text.trim() && !recording ? (
+          <Pressable onPress={() => void stop()} accessibilityLabel={t('Antwort stoppen')} className="size-11 items-center justify-center rounded-full active:opacity-70" style={{ backgroundColor: c.ink2 }}>
+            <Square size={18} color={c.onPrimary} />
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={text.trim() ? () => void submit(text) : voice.toggle}
+            disabled={!canSend || sending || voice.phase === 'transcribing'}
+            accessibilityLabel={text.trim() ? t('Senden') : recording ? t('Aufnahme beenden') : t('Sprechen')}
+            className="size-11 items-center justify-center rounded-full active:opacity-70 disabled:opacity-40"
+            style={{ backgroundColor: recording ? c.danger : c.primary }}
+          >
+            {text.trim() ? <Send size={20} color={c.onPrimary} /> : recording ? <Square size={18} color={c.onPrimary} /> : <Mic size={20} color={c.onPrimary} />}
+          </Pressable>
+        )}
       </View>
     </KeyboardSafe>
   )
