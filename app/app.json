@@ -17,11 +17,11 @@
         "NSMicrophoneUsageDescription": "Bunny Basket nimmt deine Stimme auf, wenn du mit Buddy sprichst.",
         "CFBundleAllowMixedLocalizations": true
       },
-      "buildNumber": "8"
+      "buildNumber": "9"
     },
     "android": {
       "package": "io.mxgi.bunnybasket",
-      "versionCode": 8,
+      "versionCode": 9,
       "adaptiveIcon": {
         "backgroundColor": "#E3F0E6",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
