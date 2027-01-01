@@ -143,7 +143,24 @@ test('web search uses the native search of OpenAI and Anthropic and shows the so
   }
 })
 
-test('a failed search is said plainly to the model; Google, Mistral and own addresses get no web search at all', async () => {
+test('Claude behind an own address searches through the Messages API of that address', async () => {
+  for (const baseUrl of ['https://llm.example', 'https://llm.example/v1']) {
+    const { app, anna, fake } = await buddyApp({ provider: 'custom' })
+    await post(app, '/api/ai/connections/buddy', { provider: 'custom', baseUrl, model: 'claude-sonnet-5-6', key: 'sk-litellm-abcdef' }, anna)
+    fake.search = () => ({ content: [{ type: 'web_search_tool_result', content: [{ type: 'web_search_result', url: 'https://www.billa.at/milch', title: 'Billa Milch' }] }, { type: 'text', text: 'Milch ca. 1,29 €' }] })
+    fake.chat = once(call('web_search', { query: 'Milch Preis' }))
+    const reply = await ask(app, anna, 'Was kostet Milch?')
+    assert.equal(part(reply, 'sources').sources[0].url, 'https://www.billa.at/milch')
+    const request = fake.requests.find((r) => r.url.endsWith('/messages'))!
+    assert.equal(request.url, 'https://llm.example/v1/messages')
+    assert.equal(request.headers.get('authorization'), 'Bearer sk-litellm-abcdef')
+    assert.equal(request.body.model, 'claude-sonnet-5-6')
+    assert.ok(!fake.requests.some((r) => r.url.includes('anthropic.com')), 'the key stays at the own address')
+    assert.equal((await (await get(app, '/api/buddy/messages', anna)).json() as any).webSearch, true)
+  }
+})
+
+test('a failed search is said plainly to the model; Google, Mistral and own addresses without Claude get no web search at all', async () => {
   const { app, anna, fake } = await buddyApp()
   fake.search = () => ({ output: [{ type: 'message', content: [{ type: 'output_text', text: 'no idea', annotations: [] }] }] })
   fake.chat = once(call('web_search', { query: 'Topfen Preis' }))

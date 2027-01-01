@@ -23,13 +23,13 @@ export function redact(text: string, key: string) {
  * Calls an OpenAI compatible API with the person's own key. Own addresses must resolve to public addresses (net.ts),
  * redirects are not followed: the key only goes to the address it was given for.
  */
-async function callApi(ai: AiCall, path: string, body: BodyInit, json = true) {
+async function callApi(ai: AiCall, path: string, body?: BodyInit, json = true) {
   const url = new URL(`${aiTarget(ai).baseUrl}${path}`)
   let res: Response
   try {
     if (ai.baseUrl) await assertPublic(url, ai.net)
     res = await (ai.net?.fetch ?? fetch)(url, {
-      method: 'POST',
+      method: body ? 'POST' : 'GET',
       redirect: 'manual',
       headers: { Authorization: `Bearer ${ai.key}`, ...(json && { 'Content-Type': 'application/json' }) },
       body,
@@ -228,13 +228,27 @@ export async function readLabel(ai: AiCall, image: string): Promise<LabelValues>
   return label
 }
 
+/**
+ * The speech to text model. An own address (e.g. LiteLLM) names its models itself, so its list is asked; without a
+ * readable list the default is tried.
+ */
+async function transcribeModel(ai: AiCall) {
+  if (!ai.baseUrl) return DEFAULT_TRANSCRIBE_MODEL
+  const list = await callApi(ai, '/models').catch(() => null)
+  const ids: string[] = Array.isArray(list?.data) ? list.data.map((m: any) => String(m?.id ?? '')).filter(Boolean) : []
+  if (!ids.length || ids.includes(DEFAULT_TRANSCRIBE_MODEL)) return DEFAULT_TRANSCRIBE_MODEL
+  const model = ids.find((id) => /transcri|whisper|voxtral/i.test(id) && !/realtime|diarize/i.test(id))
+  if (!model) throw new AiError(400, 'Unter deiner KI-Adresse gibt es kein Modell für Sprache. Richte dort eines ein, zum Beispiel gpt-transcribe oder whisper.')
+  return model
+}
+
 /** Speech to text for Buddy's voice input. audio is base64, e.g. m4a from the recorder. */
 export async function transcribe(ai: AiCall, audio: string, mime = 'audio/m4a', lang: 'de' | 'en' = 'de') {
+  if (!canTranscribe(ai)) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
   const form = new FormData()
-  form.append('model', DEFAULT_TRANSCRIBE_MODEL)
+  form.append('model', await transcribeModel(ai))
   form.append('language', lang)
   form.append('file', new Blob([Buffer.from(audio, 'base64')], { type: mime }), `voice.${mime.split('/')[1] ?? 'm4a'}`)
-  if (!canTranscribe(ai)) throw new AiError(400, 'Spracheingabe geht nur mit einem OpenAI Schlüssel')
   const data = await callApi(ai, '/audio/transcriptions', form, false)
   return String(data.text ?? '')
 }

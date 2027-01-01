@@ -64,3 +64,41 @@ test('a photo without a nutrition table says so instead of returning zeros', asy
   assert.equal(res.status, 502)
   assert.match(((await res.json()) as any).error, /keine Nährwerttabelle/)
 })
+
+/** Speaks to an AI address with these models (null: it has no list). Returns the answer and the requests it got. */
+async function speak(models: string[] | null, baseUrl?: string) {
+  const calls: { method?: string; url: string; model?: unknown }[] = []
+  const fakeFetch = (async (url: URL, init: RequestInit) => {
+    calls.push({ method: init.method, url: String(url), ...(init.body instanceof FormData && { model: init.body.get('model') }) })
+    if (init.body) return Response.json({ text: 'Was koche ich heute?' })
+    return models ? Response.json({ data: models.map((id) => ({ id })) }) : new Response('', { status: 404 })
+  }) as typeof fetch
+  const { app } = testApp({ net: { lookup: async () => [{ address: '93.184.216.34' }], fetch: fakeFetch } })
+  const ai = { key: 'sk-test-1234567890', ...(baseUrl && { provider: 'custom', baseUrl }) }
+  const res = await post(app, '/api/ai/transcribe', { ai, audio: 'aGVsbG8=' }, await token('anna'))
+  return { status: res.status, data: (await res.json()) as any, calls }
+}
+
+const OWN = 'https://ai.example.com/v1'
+
+test('voice at an own address uses the speech model that address offers', async () => {
+  const { data, calls } = await speak(['gpt-6.1-terra', 'gpt-realtime-whisper', 'groq/whisper-large-v3'], OWN)
+  assert.equal(data.text, 'Was koche ich heute?')
+  assert.deepEqual(calls, [
+    { method: 'GET', url: `${OWN}/models` },
+    { method: 'POST', url: `${OWN}/audio/transcriptions`, model: 'groq/whisper-large-v3' },
+  ])
+})
+
+test('voice keeps the default model when it is offered, without a list, and at OpenAI', async () => {
+  assert.equal((await speak(['whisper-1', 'gpt-transcribe'], OWN)).calls[1].model, 'gpt-transcribe')
+  assert.equal((await speak(null, OWN)).calls[1].model, 'gpt-transcribe')
+  assert.deepEqual((await speak(null)).calls, [{ method: 'POST', url: 'https://api.openai.com/v1/audio/transcriptions', model: 'gpt-transcribe' }])
+})
+
+test('an own address without a speech model says so and gets no recording', async () => {
+  const { status, data, calls } = await speak(['gpt-6.1-terra'], OWN)
+  assert.equal(status, 400)
+  assert.match(data.error, /kein Modell für Sprache/)
+  assert.equal(calls.length, 1)
+})

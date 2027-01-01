@@ -105,8 +105,10 @@ export type BuddyPage = { epoch: string; rev: number; messages: BuddyMessage[]; 
 export type BuddySend = { clientId: string; text: string; today: string; lang?: 'de' | 'en' }
 
 /**
- * Providers whose own API can search the web with the person's key. Mistral and own addresses cannot. Google can, but
+ * Providers whose own API can search the web with the person's key, also Claude behind an own address (LiteLLM passes
+ * Anthropic's API through). Mistral and other models at own addresses cannot. Google can, but
  * its terms require grounded results to be shown unchanged together with its search suggestions; Buddy hands search
  * results to the chat model, which rewrites them, so Google gets no web search.
  */
-export const searchesWeb = (ai: Pick<AiSettings, 'provider' | 'baseUrl'>) => ['openai', 'anthropic'].includes(ai.provider ?? 'openai') && !ai.baseUrl
+export const searchesWeb = (ai: Pick<AiSettings, 'provider' | 'model' | 'baseUrl'>) =>
+  ai.baseUrl ? /claude|anthropic|sonnet|opus|haiku/i.test(ai.model ?? '') : ['openai', 'anthropic'].includes(ai.provider ?? 'openai')
