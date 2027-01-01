@@ -139,7 +139,8 @@ export default function Buddy() {
           </View>
         )}
         ListEmptyComponent={
-          <View className="items-center gap-3 py-6" style={{ transform: [{ scaleY: -1 }] }}>
+          // No transform here: the list turns this view upright itself, on Android differently than on iOS
+          <View className="items-center gap-3 py-6">
             <Bunny pose="buddy" size={130} />
             <Text className="text-center text-[22px] font-bold text-ink">{t('Hallo! Wobei helfe ich?')}</Text>
             <Text className="text-center text-[15px] text-ink-2">
